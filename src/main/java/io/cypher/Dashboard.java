@@ -10,7 +10,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Same-origin local dashboard bridge. All messaging operations traverse real Java TCP sockets. */
+/** Same-origin local dashboard bridge. All messaging and file operations traverse real Java TCP sockets. */
 public final class Dashboard implements AutoCloseable {
     private record Session(String name,TcpClient client,Instant created) {}
     private final ConcurrentMap<String,Session> sessions=new ConcurrentHashMap<>();
@@ -35,6 +35,15 @@ public final class Dashboard implements AutoCloseable {
             return value.length()>1&&value.startsWith("\"")&&value.endsWith("\"")?value.substring(1,value.length()-1):value;
         } return "";
     }
+    private Session requireSession(HttpExchange x) throws IOException {
+        String token=token(x); Session s=sessions.get(token);
+        if(s==null||s.created.plusSeconds(3600).isBefore(Instant.now())) {
+            if(s!=null&&sessions.remove(token,s)) disconnect(s);
+            json(x,401,TcpServer.error("Sign in to continue"));
+            return null;
+        }
+        return s;
+    }
     private void handle(HttpExchange x) throws IOException {
         try(x) {
             x.getResponseHeaders().set("Cache-Control","no-store"); x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
@@ -45,27 +54,87 @@ public final class Dashboard implements AutoCloseable {
             String origin=x.getRequestHeaders().getFirst("Origin");
             if(origin!=null&&!origin.equals("http://"+host)) { json(x,403,TcpServer.error("Cross-origin access rejected")); return; }
             String path=x.getRequestURI().getPath();
+            if(path.equals("/api/file/download")) { fileDownload(x); return; }
             if(!path.startsWith("/api/")) { asset(x,path); return; }
+            if(path.equals("/api/file/chunk")) { fileChunk(x); return; }
             if(!x.getRequestMethod().equals("POST")||!Optional.ofNullable(x.getRequestHeaders().getFirst("Content-Type")).orElse("").startsWith("application/json")) { json(x,405,TcpServer.error("POST application/json required")); return; }
             byte[] body=x.getRequestBody().readNBytes(16_385); if(body.length>16_384) { json(x,413,TcpServer.error("Request too large")); return; }
             try {
                 JsonObject data=JsonParser.parseString(new String(body,StandardCharsets.UTF_8)).getAsJsonObject();
                 if(path.equals("/api/register")||path.equals("/api/login")) { auth(x,path,data); return; }
-                String token=token(x); Session s=sessions.get(token);
-                if(s==null||s.created.plusSeconds(3600).isBefore(Instant.now())) { if(s!=null&&sessions.remove(token,s)) disconnect(s); json(x,401,TcpServer.error("Sign in to continue")); return; }
+                Session s=requireSession(x); if(s==null) return;
                 switch(path) {
-                    case "/api/logout" -> { sessions.remove(token,s); disconnect(s); x.getResponseHeaders().add("Set-Cookie","cypher=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"); json(x,200,TcpServer.ok("Disconnected")); }
+                    case "/api/logout" -> { sessions.remove(token(x),s); disconnect(s); x.getResponseHeaders().add("Set-Cookie","cypher=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"); json(x,200,TcpServer.ok("Disconnected")); }
                     case "/api/state" -> {
-                        try { var poll=s.client.request(Map.of("op","POLL")); json(x,200,Map.of("ok",true,"name",s.name,"stats",tcp.stats(),"events",store.events(),"messages",poll.get("messages"))); }
-                        catch(Exception e) { sessions.remove(token,s); disconnect(s); json(x,401,TcpServer.error("TCP session ended; sign in to reconnect")); }
+                        try {
+                            var poll=s.client.request(Map.of("op","POLL"));
+                            json(x,200,Map.of("ok",true,"name",s.name,"stats",tcp.stats(),"events",store.events(),"messages",poll.get("messages"),"files",poll.get("files"),"fileUpdates",poll.get("fileUpdates")));
+                        }
+                        catch(Exception e) { sessions.remove(token(x),s); disconnect(s); json(x,401,TcpServer.error("TCP session ended; sign in to reconnect")); }
                     }
                     case "/api/send" -> json(x,200,s.client.request(Map.of("op","SEND","to",TcpServer.str(data,"to"),"text",TcpServer.str(data,"text"))));
+                    case "/api/file/init" -> json(x,200,s.client.request(Map.of("op","FILE_INIT","to",TcpServer.str(data,"to"),"filename",TcpServer.str(data,"filename"),"size",TcpServer.num(data,"size"),"sha256",TcpServer.str(data,"sha256"))));
+                    case "/api/file/complete" -> json(x,200,s.client.request(Map.of("op","FILE_COMPLETE","id",TcpServer.str(data,"id"))));
+                    case "/api/file/cancel" -> json(x,200,s.client.request(Map.of("op","FILE_CANCEL","id",TcpServer.str(data,"id"))));
                     case "/api/lab" -> lab(x,data);
                     default -> json(x,404,TcpServer.error("Unknown API route"));
                 }
             } catch(IllegalArgumentException|JsonParseException|IllegalStateException e) { json(x,400,TcpServer.error("Malformed request or invalid fields")); }
             catch(Exception e) { json(x,503,TcpServer.error("Operation failed; verify the connection and try again")); }
         }
+    }
+    private void fileChunk(HttpExchange x) throws IOException {
+        if(!x.getRequestMethod().equals("POST")||!Optional.ofNullable(x.getRequestHeaders().getFirst("Content-Type")).orElse("").startsWith("application/octet-stream")) {
+            json(x,405,TcpServer.error("POST application/octet-stream required")); return;
+        }
+        Session s=requireSession(x); if(s==null) return;
+        var q=query(x.getRequestURI().getRawQuery());
+        String id=q.get("id");
+        long index;
+        try {
+            if(id==null||id.isBlank()) throw new IllegalArgumentException();
+            index=Long.parseLong(q.getOrDefault("index","-1"));
+            if(index<0) throw new IllegalArgumentException();
+        } catch(IllegalArgumentException e) { json(x,400,TcpServer.error("Invalid transfer chunk parameters")); return; }
+        byte[] chunk=x.getRequestBody().readNBytes(TcpServer.CHUNK_SIZE+1);
+        if(chunk.length==0) { json(x,400,TcpServer.error("Empty chunk")); return; }
+        if(chunk.length>TcpServer.CHUNK_SIZE) { json(x,413,TcpServer.error("Chunk exceeds frame limit")); return; }
+        try {
+            json(x,200,s.client.request(Map.of("op","FILE_CHUNK","id",id,"index",index,"data",Crypto.b64(chunk))));
+        } catch(Exception e) {
+            json(x,503,TcpServer.error("Transfer chunk failed; verify the connection and try again"));
+        }
+    }
+    private void fileDownload(HttpExchange x) throws IOException {
+        if(!x.getRequestMethod().equals("GET")) { json(x,405,TcpServer.error("GET required")); return; }
+        Session s=requireSession(x); if(s==null) return;
+        String id=query(x.getRequestURI().getRawQuery()).get("id");
+        if(id==null||id.isBlank()) { json(x,400,TcpServer.error("Missing transfer id")); return; }
+        try {
+            TcpClient.DownloadedFile file=s.client.downloadFile(id);
+            String safeName=TcpServer.sanitizeDownloadFilename(file.filename());
+            x.getResponseHeaders().set("Content-Type","application/octet-stream");
+            x.getResponseHeaders().set("Content-Disposition","attachment; filename=\""+safeName+"\"");
+            x.getResponseHeaders().set("X-File-SHA256",file.sha256());
+            byte[] data=file.data();
+            if(data.length==0) { x.getResponseHeaders().set("Content-Length","0"); x.sendResponseHeaders(200,-1); }
+            else { x.sendResponseHeaders(200,data.length); x.getResponseBody().write(data); }
+        } catch(IOException e) {
+            String msg=e.getMessage()==null?"Transfer unavailable":e.getMessage();
+            int status=msg.contains("Unauthorized")?403:msg.contains("Unknown")?404:400;
+            json(x,status,TcpServer.error(msg));
+        } catch(Exception e) {
+            json(x,503,TcpServer.error("File download failed; integrity check or connection error"));
+        }
+    }
+    private static Map<String,String> query(String raw) {
+        var map=new HashMap<String,String>();
+        if(raw==null||raw.isEmpty()) return map;
+        for(String pair:raw.split("&")) {
+            int eq=pair.indexOf('=');
+            if(eq>0) map.put(URLDecoder.decode(pair.substring(0,eq),StandardCharsets.UTF_8),URLDecoder.decode(pair.substring(eq+1),StandardCharsets.UTF_8));
+        }
+        return map;
     }
     private void auth(HttpExchange x,String path,JsonObject data) throws Exception {
         // Bound expensive password checks per loopback address, regardless of submitted username.

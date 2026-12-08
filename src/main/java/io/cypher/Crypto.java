@@ -31,4 +31,7 @@ public final class Crypto {
         var spec=new PBEKeySpec(password,salt,210_000,256);
         try { return b64(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded()); } finally { spec.clearPassword(); Arrays.fill(password,'\0'); }
     }
+    public static String sha256Hex(byte[] data) throws GeneralSecurityException {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+    }
 }

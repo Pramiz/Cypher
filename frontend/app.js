@@ -2,11 +2,15 @@ import { animate as motion } from 'motion';
 import { animate } from 'animejs';
 
 const $ = (id) => document.getElementById(id);
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const CHUNK_SIZE = 32 * 1024;
 let register = false, currentUser = '', lastClients = '', polling = false, timer, packetAnimation;
+let activeUpload = null;
+const transfers = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const views = {
   overview: ['Network overview', 'Every connection, accounted for. Every message, protected.'],
-  messages: ['Secure messaging', 'A protected channel between connected Java TCP clients.'],
+  messages: ['Secure messaging', 'Protected text messaging and encrypted file transfer between Java TCP clients.'],
   lab: ['Encryption laboratory', 'Explore authenticated encryption with real Java cryptographic operations.'],
   events: ['Connection logs', 'Inspect connection history, transmission metadata and security events.'],
 };
@@ -33,8 +37,12 @@ $('auth-toggle').addEventListener('click', () => {
   $('auth-form').elements.password.autocomplete = register ? 'new-password' : 'current-password';
 });
 function signedOut() {
-  clearTimeout(timer); currentUser = ''; lastClients = ''; $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
-  $('connection').className = 'badge'; $('connection').textContent = 'Disconnected'; $('conversation').replaceChildren();
+  clearTimeout(timer); currentUser = ''; lastClients = ''; activeUpload = null; transfers.clear();
+  $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
+  $('connection').className = 'badge'; $('connection').textContent = 'Disconnected';
+  $('conversation').replaceChildren();
+  $('file-meta').hidden = true; $('file-progress-wrap').hidden = true; $('file-cancel').hidden = true;
+  renderTransfers();
   packetAnimation?.pause();
 }
 $('auth-form').addEventListener('submit', async event => {
@@ -80,6 +88,93 @@ function addMessage(message, received) {
   box.append(element('div', `${message.from} → ${message.to} · ${new Date(message.at).toLocaleTimeString()}`, 'message-meta'), element('p', message.text), element('small', received ? 'Decrypted and authenticated · AES-256-GCM' : 'Server acknowledgment · accepted into recipient inbox'));
   container.append(box); while (container.children.length > 100) container.firstElementChild.remove(); container.scrollTop = container.scrollHeight;
 }
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB (${bytes.toLocaleString()} B)`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB (${bytes.toLocaleString()} B)`;
+}
+async function sha256Hex(file) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+function statusLabel(status) {
+  switch (status) {
+    case 'SERVER_ACCEPTED': return ['Server accepted', 'badge'];
+    case 'RECIPIENT_RECEIVED': return ['Recipient received', 'badge connected'];
+    case 'READY': return ['Ready to download', 'badge connected'];
+    case 'DOWNLOADED': return ['Download completed', 'badge connected'];
+    case 'CANCELLED': return ['Cancelled', 'badge warn'];
+    case 'UPLOAD_TIMEOUT':
+    case 'EXPIRED':
+    case 'FAILED': return ['Expired / Failed', 'badge error'];
+    default: return [status, 'badge'];
+  }
+}
+function renderTransfers() {
+  const target = $('file-transfers'); target.replaceChildren();
+  if (!transfers.size) { target.append(element('p', 'No file transfers in this browser session.', 'empty')); return; }
+  const items = Array.from(transfers.values()).reverse();
+  for (const item of items) {
+    const card = element('article', undefined, `file-item${item.direction === 'received' ? ' received' : ''}`);
+    const head = element('div', undefined, 'file-item-head');
+    head.append(element('span', item.filename, 'file-item-name'));
+    const [label, cls] = statusLabel(item.status);
+    head.append(element('span', label, cls));
+    const timeText = item.at ? new Date(item.at).toLocaleTimeString() : '—';
+    const metaText = item.direction === 'received'
+      ? `From ${item.from} · ${formatBytes(item.size)} · ${timeText}`
+      : `To ${item.to} · ${formatBytes(item.size)} · ${timeText}`;
+    const actions = element('div', undefined, 'file-item-actions');
+    if (item.direction === 'received' && (item.status === 'READY' || item.status === 'RECIPIENT_RECEIVED')) {
+      const dl = element('button', 'Download', 'primary small');
+      dl.type = 'button';
+      dl.addEventListener('click', () => downloadTransfer(item, dl));
+      actions.append(dl);
+    }
+    if (item.status === 'SERVER_ACCEPTED' || item.status === 'RECIPIENT_RECEIVED' || item.status === 'READY') {
+      const cancel = element('button', 'Cancel', 'quiet');
+      cancel.type = 'button';
+      cancel.addEventListener('click', async () => {
+        cancel.disabled = true;
+        try { await api('file/cancel', { id: item.id }); item.status = 'CANCELLED'; renderTransfers(); notice('File transfer cancelled and temporary storage removed.'); }
+        catch (error) { notice(error.message, true); cancel.disabled = false; }
+      });
+      actions.append(cancel);
+    }
+    card.append(head, element('div', metaText, 'file-item-meta'));
+    if (actions.childElementCount) card.append(actions);
+    target.append(card);
+  }
+}
+async function downloadTransfer(item, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/file/download?id=${encodeURIComponent(item.id)}`);
+    if (!response.ok) {
+      let msg = 'Download failed';
+      try { const err = await response.json(); msg = err.message || msg; } catch {}
+      throw new Error(msg);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = item.filename || 'download.bin';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    item.status = 'DOWNLOADED';
+    renderTransfers();
+    notice(`Verified download handed to browser for ${item.filename}.`);
+  } catch (error) {
+    notice(error.message, true);
+    button.disabled = false;
+  }
+}
+function syncRecipients(selectId, clients) {
+  const select = $(selectId), previous = select.value;
+  select.replaceChildren(new Option('Select a connected client', ''));
+  for (const name of clients) select.add(new Option(name === currentUser ? `${name} (self test)` : name, name));
+  if (clients.includes(previous)) select.value = previous;
+}
 async function poll() {
   if (polling) return; polling = true; clearTimeout(timer);
   try {
@@ -87,12 +182,20 @@ async function poll() {
     $('connection').textContent = `${state.name} / connected`; $('connection').className = 'badge connected';
     $('server-status').textContent = state.stats.online ? 'Online' : 'Offline'; $('client-count').textContent = state.stats.activeClients;
     $('message-count').textContent = state.stats.messages; $('error-count').textContent = state.stats.errors; $('tcp-port').textContent = `TCP / ${state.stats.tcpPort}`;
-    const recipient = $('recipient'), previous = recipient.value;
-    recipient.replaceChildren(new Option('Select a connected client', ''));
-    for (const name of state.stats.clients) recipient.add(new Option(name === currentUser ? `${name} (self test)` : name, name));
-    if (state.stats.clients.includes(previous)) recipient.value = previous;
+    syncRecipients('recipient', state.stats.clients);
+    syncRecipients('file-recipient', state.stats.clients);
     topology(state.stats.clients); eventsInto('recent-events', state.events.slice(0, 5)); eventsInto('all-events', state.events);
     for (const message of state.messages) addMessage(message, true);
+    let transferChanged = false;
+    for (const file of (state.files || [])) {
+      transfers.set(file.id, { id: file.id, direction: 'received', from: file.from, to: file.to, filename: file.filename, size: file.size, at: file.at, status: file.status || 'READY', sha256: file.sha256 });
+      transferChanged = true;
+    }
+    for (const upd of (state.fileUpdates || [])) {
+      const existing = transfers.get(upd.id);
+      if (existing) { existing.status = upd.status; transferChanged = true; }
+    }
+    if (transferChanged) renderTransfers();
   } catch (error) { if (error.status === 401) { signedOut(); } else if (currentUser) notice(error.message, true); }
   finally { polling = false; if (currentUser) timer = setTimeout(poll, 2000); }
 }
@@ -102,6 +205,84 @@ $('send-form').addEventListener('submit', async event => {
   catch (error) { notice(error.message, true); } finally { button.disabled = false; }
 });
 $('clear-messages').addEventListener('click', () => { $('conversation').replaceChildren(element('p', 'No messages in this browser session.', 'empty')); });
+$('file-input').addEventListener('change', () => {
+  const file = $('file-input').files[0];
+  const meta = $('file-meta');
+  if (!file) { meta.hidden = true; return; }
+  meta.hidden = false;
+  if (file.size > MAX_FILE_SIZE) {
+    meta.className = 'file-meta error';
+    meta.textContent = `${file.name} — ${formatBytes(file.size)} exceeds the 10 MiB limit.`;
+  } else {
+    meta.className = 'file-meta';
+    meta.textContent = `Selected: ${file.name} · ${formatBytes(file.size)}`;
+  }
+});
+$('file-cancel').addEventListener('click', () => {
+  if (activeUpload) { activeUpload.cancelled = true; $('file-cancel').disabled = true; }
+});
+$('file-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (activeUpload) return;
+  const to = $('file-recipient').value;
+  const file = $('file-input').files[0];
+  if (!to) { notice('Select a connected recipient.', true); return; }
+  if (!file) { notice('Choose a file to send.', true); return; }
+  if (file.size > MAX_FILE_SIZE) { notice('Selected file exceeds the 10 MiB limit.', true); return; }
+  const sendBtn = $('file-send'), cancelBtn = $('file-cancel'), wrap = $('file-progress-wrap'), bar = $('file-progress'), text = $('file-progress-text');
+  sendBtn.disabled = true; cancelBtn.hidden = false; cancelBtn.disabled = false; wrap.hidden = false;
+  bar.value = 0; text.textContent = 'Computing SHA-256 and initializing encrypted TCP transfer…';
+  let transferId = null;
+  activeUpload = { cancelled: false };
+  try {
+    const sha256 = await sha256Hex(file);
+    const init = await api('file/init', { to, filename: file.name, size: file.size, sha256 });
+    transferId = init.id;
+    const chunkSize = init.chunkSize || CHUNK_SIZE;
+    if (file.size === 0) {
+      text.textContent = 'Acknowledged: 0 / 0 B (100%)'; bar.value = 100;
+    } else {
+      for (let offset = 0, index = 0; offset < file.size; offset += chunkSize, index++) {
+        if (activeUpload.cancelled) {
+          await api('file/cancel', { id: transferId });
+          notice('File upload cancelled and temporary storage cleaned up.');
+          text.textContent = 'Transfer cancelled.';
+          return;
+        }
+        const slice = file.slice(offset, Math.min(file.size, offset + chunkSize));
+        const res = await fetch(`/api/file/chunk?id=${encodeURIComponent(transferId)}&index=${index}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: slice,
+        });
+        const chunkResult = await res.json();
+        if (!res.ok || !chunkResult.ok) throw new Error(chunkResult.message || 'Chunk upload failed');
+        const pct = Math.round((chunkResult.receivedBytes / chunkResult.totalBytes) * 100);
+        bar.value = pct;
+        text.textContent = `Acknowledged by TCP server: ${formatBytes(chunkResult.receivedBytes)} / ${formatBytes(chunkResult.totalBytes)} (${pct}%)`;
+      }
+    }
+    if (activeUpload.cancelled) {
+      await api('file/cancel', { id: transferId });
+      notice('File upload cancelled and temporary storage cleaned up.');
+      text.textContent = 'Transfer cancelled.';
+      return;
+    }
+    const done = await api('file/complete', { id: transferId });
+    transfers.set(transferId, { id: transferId, direction: 'sent', from: currentUser, to, filename: file.name, size: file.size, at: done.at, status: done.status || 'SERVER_ACCEPTED', sha256 });
+    renderTransfers();
+    $('file-input').value = ''; $('file-meta').hidden = true;
+    text.textContent = `Server accepted (${formatBytes(file.size)} · SHA-256 verified).`;
+    notice('File encrypted, verified with SHA-256, and accepted into recipient inbox.');
+    await poll();
+  } catch (error) {
+    if (transferId) { try { await api('file/cancel', { id: transferId }); } catch {} }
+    notice(error.message, true);
+    text.textContent = 'Transfer failed.';
+  } finally {
+    activeUpload = null; sendBtn.disabled = false; cancelBtn.hidden = true;
+  }
+});
 $('lab-form').addEventListener('submit', async event => {
   event.preventDefault(); const button = event.target.querySelector('button'); button.disabled = true;
   try { const result = await api('lab', Object.fromEntries(new FormData(event.target))); $('lab-nonce').textContent = result.nonce; $('lab-ciphertext').textContent = result.ciphertext; $('lab-recovered').textContent = result.recovered; $('lab-tamper').textContent = result.tamperRejected ? 'PASS / modified ciphertext rejected' : 'FAIL / authentication check'; $('lab-tamper').className = 'badge connected'; if (!reduced) motion($('lab-result'), { opacity: [.4, 1] }, { duration: .35 }); }

@@ -43,7 +43,7 @@ Connect with timeout; validate server identity where pinned; generate AES key; p
 
 ### 4.2 Server
 
-Accept bounded sockets; send public key; unwrap key; verify/decrypt framed commands; authenticate; register peer; validate recipient; enqueue message; encrypt acknowledgment; drain recipient inbox on POLL; remove peer and log disconnection on socket closure. Include the two README diagrams and discuss exception paths.
+Accept bounded sockets; send public key; unwrap key; verify/decrypt framed commands; authenticate; register peer; validate recipient; enqueue message or manage chunked `FILE_INIT`/`FILE_CHUNK`/`FILE_COMPLETE`/`FILE_GET_CHUNK`/`FILE_ACK`/`FILE_CANCEL` transfers with SHA-256 verification and temporary disk cleanup; encrypt acknowledgment; drain recipient inbox on POLL; remove peer and clean up active transfers on socket closure. Include the two README diagrams and discuss exception paths.
 
 ## 5. Tools / APIs
 

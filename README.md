@@ -15,7 +15,7 @@ TCP provides reliable ordered delivery but does not encrypt application data. CY
 - Registration/login with salted PBKDF2-HMAC-SHA256 password verification and expiring browser sessions.
 - Real Java ServerSocket/Socket connections; up to 64 simultaneous sockets with bounded multithreaded handling.
 - AES-256-GCM encrypted request/response frames, fresh nonces, replay sequence checks and RSA-3072 OAEP/SHA-256 session-key protection.
-- Client-to-client routing through a trusted server, encrypted acknowledgments, timestamps and explicit recipient-disconnection errors.
+- Client-to-client text messaging and **encrypted file transfer** (up to `10 MiB`, `32 KiB` AES-256-GCM chunks, SHA-256 integrity verification) through a trusted server, with encrypted acknowledgments, timestamps, cancellation, and explicit recipient-disconnection errors.
 - Live client counts, server state, message totals, transport failures, connection history and metadata-only SQLite logs. Counters start at zero on server restart; history persists.
 - Encryption laboratory showing plaintext, nonce, ciphertext, recovered plaintext and an actual modified-tag rejection.
 - Responsive charcoal/cyan dashboard; Motion transitions and Anime.js topology activity, with reduced-motion support. Topology shows actual connections; animated dashes are illustrative, not a packet capture.
@@ -57,7 +57,7 @@ sequenceDiagram
   B->>B: Verify tag and recover plaintext
 ```
 
-TCP uses four-byte big-endian lengths followed by at most 65,536 bytes. The first server frame contains an X.509-encoded RSA public key; the next client frame is its OAEP-wrapped 32-byte AES key. Subsequent frames contain `12-byte nonce || ciphertext || 16-byte GCM tag`. Decrypted UTF-8 JSON contains a strictly increasing `seq`. Operations: REGISTER, LOGIN, SEND, POLL, STATUS. The server sees plaintext while routing. See [protocol details](docs/PROTOCOL.md).
+TCP uses four-byte big-endian lengths followed by at most 65,536 bytes. The first server frame contains an X.509-encoded RSA public key; the next client frame is its OAEP-wrapped 32-byte AES key. Subsequent frames contain `12-byte nonce || ciphertext || 16-byte GCM tag`. Decrypted UTF-8 JSON contains a strictly increasing `seq`. Operations: `REGISTER`, `LOGIN`, `SEND`, `POLL`, `STATUS`, `FILE_INIT`, `FILE_CHUNK`, `FILE_COMPLETE`, `FILE_CANCEL`, `FILE_GET_CHUNK`, `FILE_ACK`. The server sees plaintext while routing and stores temporary transfer files outside web assets (`tmp/transfers/`) until downloaded, cancelled, or expired. For dashboard file transfers, the browser uploads/downloads through the local Java HTTP bridge (`/api/file/*`), and every chunk traverses the real Java TCP socket between `TcpClient` and `TcpServer`. See [protocol details](docs/PROTOCOL.md).
 
 ## Technology stack
 
@@ -114,7 +114,7 @@ mvn clean verify
 java --enable-native-access=ALL-UNNAMED -jar target/cypher-1.0.0.jar
 ```
 
-Open **http://localhost:8080**. Create an account (username: 3-24 letters, numbers, underscores; password: 12-128 characters), then sign in. Open a private/incognito window or another browser, create a second account, and sign in there. Ordinary tabs share one session cookie, so use separate browser profiles for separate dashboard clients. Choose the other client in Secure messaging. Self-send is available for a one-client smoke test. Sign out before closing the browser to release the connection immediately.
+Open **http://localhost:8080**. Create an account (username: 3-24 letters, numbers, underscores; password: 12-128 characters), then sign in. Open a private/incognito window or another browser profile, create a second account, and sign in there. Ordinary tabs share one session cookie, so use separate browser profiles for separate dashboard clients. Choose the other client in **Secure messaging** to send text messages or **Send a file over TCP** (up to 10 MiB): select a recipient and file, watch real-time progress based on TCP-acknowledged bytes, and click **Download** in the recipient's **Sent & received files** queue once the file arrives. Self-send is available for a one-client smoke test. Sign out before closing the browser to release the connection immediately.
 
 Stop the server with Ctrl+C. The shutdown hook closes sockets, HTTP workers and JDBC storage.
 

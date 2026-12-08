@@ -18,8 +18,10 @@ The HTTP dashboard uses plain HTTP restricted to loopback. Never expose it throu
 - HTTP authentication throttled to 15 attempts per minute per loopback address; TCP authentication limited to five attempts per connection. Raw TCP reconnects can bypass this local limit: global throttling is future work.
 - 64 concurrent TCP sockets, bounded frame sizes (64 KiB), 15-second handshake/auth timeout and 120-second authenticated idle timeout; inboxes hold at most 100 messages each.
 - One active TCP login per username. Browser session tokens use 256 random bits and expire after one hour; logout closes the TCP connection. Sessions are memory-only.
-- SQLite stores usernames, password verifiers and event metadata. No message bodies or crypto keys are deliberately persisted. Metadata includes participants and timestamps; protect the database with OS access controls.
-- CSP, anti-framing and MIME-sniffing headers. User-provided text is inserted using textContent rather than HTML.
+- SQLite stores usernames, password verifiers and event metadata. No message bodies, file contents, or crypto keys are deliberately persisted. Metadata includes participants, byte counts, and timestamps; protect the database with OS access controls.
+- Encrypted file transfers are bounded to `10 MiB` per file (`32 KiB` chunks), 16 active/pending transfers, 2 concurrent uploads per user, and `128 MiB` total temporary storage. Every transfer is verified with SHA-256 and authorized by authenticated username (`sender` for upload, `recipient` for download, either for cancellation).
+- Supplied filenames are never used as filesystem paths. Temporary files are stored outside publicly served web assets (`tmp/transfers/<uuid>.part` and `.bin`), and cleaned up on completion/download, cancellation, upload timeout (120s), ready-file expiration (600s), peer disconnect, and server restart/shutdown. Download `Content-Disposition` filenames are sanitized, `X-Content-Type-Options: nosniff` is enforced, and files are never executed or auto-opened.
+- CSP, anti-framing and MIME-sniffing headers. User-provided text and filenames are inserted using textContent rather than HTML.
 
 ## Limits
 
