@@ -24,7 +24,12 @@ async function api(path, data = {}) {
 function selectView(view) {
   if (!views[view]) return;
   for (const [key] of Object.entries(views)) $(`view-${key}`).hidden = key !== view;
-  document.querySelectorAll('.nav').forEach(el => el.classList.toggle('active', el.dataset.view === view));
+  document.querySelectorAll('.nav').forEach(el => {
+    const active = el.dataset.view === view;
+    el.classList.toggle('active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
   $('page-title').textContent = views[view][0]; $('page-description').textContent = views[view][1];
   $('crumb').textContent = view === 'overview' ? 'Overview' : views[view][0];
   if (!reduced) motion($(`view-${view}`), { opacity: [0, 1], y: [6, 0] }, { duration: .25 });
