@@ -67,9 +67,15 @@ function selectView(view) {
   document.querySelectorAll('.nav').forEach(el => {
     const active = el.dataset.view === view;
     el.classList.toggle('active', active);
-    if (active) el.setAttribute('aria-current', 'page');
-    else el.removeAttribute('aria-current');
+    if (active) {
+      el.setAttribute('aria-current', 'page');
+      el.setAttribute('data-selected', '');
+    } else {
+      el.removeAttribute('aria-current');
+      el.removeAttribute('data-selected');
+    }
   });
+  if (typeof syncNavIndicator === 'function') syncNavIndicator();
   $('page-title').textContent = views[view][0];
   $('page-description').textContent = views[view][1];
   $('crumb').textContent = view === 'overview' ? 'Overview' : views[view][0];
@@ -652,7 +658,92 @@ function initScrollSlide() {
   } catch {}
 }
 
+let syncNavIndicator = () => {};
+
+function initAnimatedWorkspaceNav() {
+  const root = $('workspace-nav');
+  const indicator = $('nav-indicator');
+  if (!root || !indicator) return;
+  const items = Array.from(root.querySelectorAll('.animated-list__item'));
+  const spring = { y: 0, h: 0, vy: 0, vh: 0, ty: 0, th: 0, ready: false };
+  let raf = 0, last = 0, hoveredEl = null;
+
+  const write = () => {
+    indicator.style.transform = `translate3d(0, ${spring.y.toFixed(2)}px, 0)`;
+    indicator.style.height = `${spring.h.toFixed(2)}px`;
+  };
+
+  const frame = now => {
+    raf = 0;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now;
+    const omega = 30, zeta = 0.78;
+    const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      spring.vy += (omega * omega * (spring.ty - spring.y) - 2 * zeta * omega * spring.vy) * h;
+      spring.vh += (omega * omega * (spring.th - spring.h) - 2 * zeta * omega * spring.vh) * h;
+      spring.y += spring.vy * h;
+      spring.h += spring.vh * h;
+    }
+    const moving = Math.abs(spring.ty - spring.y) > 0.05 || Math.abs(spring.th - spring.h) > 0.05 || Math.abs(spring.vy) + Math.abs(spring.vh) > 0.5;
+    if (!moving) { spring.y = spring.ty; spring.h = spring.th; spring.vy = spring.vh = 0; }
+    write();
+    if (moving) raf = requestAnimationFrame(frame);
+  };
+
+  const place = (target, snap = false) => {
+    const el = target || items.find(i => i.classList.contains('active')) || items[0];
+    if (!el || el.offsetHeight === 0) { indicator.style.opacity = '0'; spring.ready = false; return; }
+    indicator.style.opacity = '1';
+    spring.ty = el.offsetTop;
+    spring.th = el.offsetHeight;
+    if (snap || reduced || !spring.ready) {
+      spring.y = spring.ty; spring.h = spring.th; spring.vy = spring.vh = 0; spring.ready = true;
+      write();
+      return;
+    }
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  };
+
+  syncNavIndicator = () => place(hoveredEl && !hoveredEl.disabled ? hoveredEl : null, false);
+
+  items.forEach(item => {
+    item.addEventListener('pointerenter', () => {
+      if (item.disabled) return;
+      hoveredEl = item;
+      place(item, false);
+    });
+    item.addEventListener('focus', () => {
+      if (!item.disabled) place(item, false);
+    });
+  });
+
+  root.addEventListener('pointerleave', () => { hoveredEl = null; place(null, false); });
+
+  root.addEventListener('keydown', e => {
+    const enabled = items.filter(i => !i.disabled);
+    if (!enabled.length) return;
+    const idx = enabled.indexOf(document.activeElement);
+    if (idx === -1) return;
+    let next = -1;
+    if (e.key === 'ArrowDown') next = (idx + 1) % enabled.length;
+    else if (e.key === 'ArrowUp') next = (idx - 1 + enabled.length) % enabled.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = enabled.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      enabled[next].focus();
+      place(enabled[next], false);
+    }
+  });
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => place(null, true)).observe(root);
+  place(null, true);
+}
+
 initBackground();
 initTilt();
 initScrollSlide();
+initAnimatedWorkspaceNav();
 poll();

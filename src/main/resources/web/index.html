@@ -21,12 +21,48 @@
     </a>
     <div class="tagline">Secure Every Connection.</div>
     <div class="nav-label">WORKSPACE</div>
-    <nav aria-label="Main navigation">
-      <button class="nav active" data-view="overview" aria-current="page"><span aria-hidden="true">◈</span> Overview</button>
-      <button class="nav protected-nav" data-view="messages" disabled aria-disabled="true"><span aria-hidden="true">▤</span> Secure messaging</button>
-      <button class="nav protected-nav" data-view="lab" disabled aria-disabled="true"><span aria-hidden="true">⌘</span> Encryption laboratory</button>
-      <button class="nav protected-nav" data-view="events" disabled aria-disabled="true"><span aria-hidden="true">≡</span> Connection logs</button>
-    </nav>
+    <div class="animated-list animated-list--framed workspace-nav-list" id="workspace-nav" data-animated>
+      <div class="animated-list__viewport">
+        <nav class="animated-list__track" aria-label="Main navigation">
+          <button class="nav animated-list__item active" data-view="overview" data-selected aria-current="page">
+            <span class="animated-list__lead" aria-hidden="true">◈</span>
+            <span class="animated-list__text">
+              <span class="animated-list__title">Overview</span>
+              <span class="animated-list__description">Fabric &amp; posture</span>
+            </span>
+            <span class="animated-list__rim" aria-hidden="true"></span>
+          </button>
+          <button class="nav animated-list__item protected-nav" data-view="messages" disabled aria-disabled="true">
+            <span class="animated-list__lead" aria-hidden="true">▤</span>
+            <span class="animated-list__text">
+              <span class="animated-list__title">Secure messaging</span>
+              <span class="animated-list__description">Chat &amp; file transfer</span>
+            </span>
+            <span class="animated-list__rim" aria-hidden="true"></span>
+          </button>
+          <button class="nav animated-list__item protected-nav" data-view="lab" disabled aria-disabled="true">
+            <span class="animated-list__lead" aria-hidden="true">⌘</span>
+            <span class="animated-list__text">
+              <span class="animated-list__title">Encryption lab</span>
+              <span class="animated-list__description">AES-GCM tamper check</span>
+            </span>
+            <span class="animated-list__rim" aria-hidden="true"></span>
+          </button>
+          <button class="nav animated-list__item protected-nav" data-view="events" disabled aria-disabled="true">
+            <span class="animated-list__lead" aria-hidden="true">≡</span>
+            <span class="animated-list__text">
+              <span class="animated-list__title">Connection logs</span>
+              <span class="animated-list__description">Audit &amp; security trail</span>
+            </span>
+            <span class="animated-list__rim" aria-hidden="true"></span>
+          </button>
+          <span class="animated-list__indicator" id="nav-indicator" aria-hidden="true">
+            <span class="animated-list__ring"></span>
+          </span>
+        </nav>
+      </div>
+      <span class="animated-list__frame-rim" aria-hidden="true"></span>
+    </div>
     <div class="sidebar-bottom">
       <div class="shield">AES-256-GCM</div>
       <p>Encrypted client–server transport<br>Java JCA / JCE</p>
