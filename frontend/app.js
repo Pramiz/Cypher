@@ -1000,9 +1000,116 @@ void main() {
   });
 }
 
+function initSplitFlapPosture() {
+  const targets = document.querySelectorAll('.posture-row b');
+  if (!targets.length) return;
+  const CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const flipMs = 75, staggerMs = 28, flips = 5;
+  const toGlyph = c => (c === ' ' ? '\u00A0' : c);
+
+  targets.forEach(host => {
+    const label = host.textContent.trim();
+    const chars = label.split('');
+    host.textContent = '';
+    const board = document.createElement('span');
+    board.className = 'split-flap-text';
+    board.style.setProperty('--split-flap-flip-duration', `${flipMs / 1000}s`);
+    const sr = document.createElement('span');
+    sr.className = 'split-flap-text__sr';
+    sr.textContent = label;
+    board.append(sr);
+
+    const tileEls = chars.map(ch => {
+      const tile = document.createElement('span');
+      tile.className = 'split-flap-text__tile';
+      tile.setAttribute('aria-hidden', 'true');
+      const top = document.createElement('span');
+      top.className = 'split-flap-text__half split-flap-text__half--top';
+      const topC = document.createElement('span');
+      topC.className = 'split-flap-text__char';
+      topC.textContent = toGlyph(ch);
+      top.append(topC);
+      const bot = document.createElement('span');
+      bot.className = 'split-flap-text__half split-flap-text__half--bottom';
+      const botC = document.createElement('span');
+      botC.className = 'split-flap-text__char';
+      botC.textContent = toGlyph(ch);
+      bot.append(botC);
+      tile.append(top, bot);
+      board.append(tile);
+      return { tile, topC, botC, target: ch };
+    });
+    host.append(board);
+
+    if (reduced) return;
+
+    let raf = 0;
+    const clearFlaps = t => {
+      t.tile.querySelectorAll('.split-flap-text__flap').forEach(n => n.remove());
+    };
+    const triggerFlip = (fromBlank = false) => {
+      if (raf) cancelAnimationFrame(raf);
+      const plans = tileEls.map((t, i) => {
+        const seq = [];
+        for (let k = 0; k < flips; k++) seq.push(CHARSET.charAt(Math.floor(Math.random() * CHARSET.length)));
+        seq.push(t.target);
+        return { ...t, from: fromBlank ? ' ' : t.target, seq, start: i * staggerMs, step: -1, done: false };
+      });
+      const startedAt = performance.now();
+      const tick = now => {
+        const elapsed = now - startedAt;
+        let running = false;
+        for (const p of plans) {
+          const local = elapsed - p.start;
+          if (local < 0) { running = true; continue; }
+          const step = Math.floor(local / flipMs);
+          if (step < p.seq.length) {
+            running = true;
+            if (step !== p.step) {
+              p.step = step;
+              const cur = step === 0 ? p.from : p.seq[step - 1];
+              const nxt = p.seq[step];
+              p.topC.textContent = toGlyph(nxt);
+              p.botC.textContent = toGlyph(cur);
+              clearFlaps(p);
+              const f = document.createElement('span');
+              f.className = 'split-flap-text__flap split-flap-text__flap--front';
+              const fc = document.createElement('span'); fc.className = 'split-flap-text__char'; fc.textContent = toGlyph(cur); f.append(fc);
+              const b = document.createElement('span');
+              b.className = 'split-flap-text__flap split-flap-text__flap--back';
+              const bc = document.createElement('span'); bc.className = 'split-flap-text__char'; bc.textContent = toGlyph(nxt); b.append(bc);
+              p.tile.append(f, b);
+            }
+          } else if (!p.done) {
+            p.done = true;
+            clearFlaps(p);
+            p.topC.textContent = toGlyph(p.target);
+            p.botC.textContent = toGlyph(p.target);
+          }
+        }
+        if (running) raf = requestAnimationFrame(tick);
+        else raf = 0;
+      };
+      raf = requestAnimationFrame(tick);
+    };
+
+    const row = host.closest('.posture-row');
+    if (row && finePointer) row.addEventListener('pointerenter', () => { if (!raf) triggerFlip(false); });
+    if (typeof IntersectionObserver !== 'undefined') {
+      let played = false;
+      new IntersectionObserver(entries => {
+        if (!played && entries.some(e => e.isIntersecting)) { played = true; triggerFlip(true); }
+      }).observe(board);
+    } else {
+      triggerFlip(true);
+    }
+  });
+}
+
 initBackground();
 initTilt();
 initScrollSlide();
 initAnimatedWorkspaceNav();
 initHoloCards();
+initSplitFlapPosture();
 poll();
