@@ -742,8 +742,267 @@ function initAnimatedWorkspaceNav() {
   place(null, true);
 }
 
+function initHoloCards() {
+  const cards = document.querySelectorAll('.holo-card');
+  if (!cards.length) return;
+  const PRESETS = ['bursts', 'stars', 'shards', 'cosmos', 'rainbow', 'swirl', 'glitter', 'gold'];
+  const PERSPECTIVE = 1100;
+  const VERTEX = `#version 300 es
+in vec2 position;
+void main() { gl_Position = vec4(position, 0.0, 1.0); }`;
+  const FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 uSize;
+uniform float uAspect;
+uniform vec2 uTilt;
+uniform vec2 uLight;
+uniform float uDistance;
+uniform int uPreset;
+uniform float uIntensity;
+uniform float uScale;
+uniform float uEdge;
+uniform float uFrame;
+uniform float uRadius;
+uniform float uGlare;
+uniform vec3 uFoil;
+out vec4 outColor;
+const float TAU = 6.28318530718;
+struct Foil { float mask; float angle; float jitter; vec2 facet; };
+float hash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.31)); }
+vec3 hue(float t) {
+  t = abs(fract(t * 0.5) * 2.0 - 1.0);
+  vec3 c = mix(vec3(0.92, 0.12, 0.24), vec3(1.0, 0.46, 0.56), smoothstep(0.0, 0.35, t));
+  c = mix(c, vec3(0.95, 0.82, 0.86), smoothstep(0.35, 0.65, t));
+  return mix(c, vec3(0.75, 0.08, 0.18), smoothstep(0.65, 1.0, t));
+}
+Foil bursts(vec2 p) {
+  vec2 q = mat2(0.7071068, 0.7071068, -0.7071068, 0.7071068) * (p - vec2(0.5, 0.5 * uAspect)) / (0.283 / uScale);
+  vec2 d = fract(q) - 0.5;
+  float u = length(d) / 0.49;
+  float angle = atan(d.y, d.x);
+  if (u < 0.12) {
+    float ring = min(floor(u / 0.045 + 0.5), 2.0);
+    float count = max(1.0, ring * 6.0);
+    float spot = (floor(angle / TAU * count) + 0.5) / count * TAU;
+    vec2 pt = vec2(cos(spot), sin(spot)) * ring * 0.045;
+    return Foil(smoothstep(0.024, 0.012, length(d / 0.49 - pt)), angle, 0.5, vec2(0.0));
+  }
+  bool inner = u < 0.66;
+  float slot = angle / TAU * (inner ? 56.0 : 72.0);
+  bool shifted = mod(floor(slot), 2.0) > 0.5;
+  vec2 band = inner ? (shifted ? vec2(0.45, 0.61) : vec2(0.33, 0.49)) : (shifted ? vec2(0.84, 0.99) : vec2(0.7, 0.85));
+  float across = abs(u - (band.x + band.y) * 0.5) / ((band.y - band.x) * 0.5);
+  float along = abs(fract(slot) - 0.5) * 2.0;
+  float width = inner ? 0.72 : 0.6;
+  return Foil(smoothstep(1.0, 0.78, across) * smoothstep(width, width - 0.2, along), angle, 0.5, vec2(0.0));
+}
+Foil shards(vec2 p) {
+  vec2 g = p * 19.0 * uScale;
+  vec2 base = floor(g);
+  float best = 9.0, second = 9.0;
+  vec2 id = base;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 cell = base + vec2(float(i), float(j));
+      float d = length(cell + 0.08 + hash2(cell) * 0.84 - g);
+      if (d < best) { second = best; best = d; id = cell; }
+      else if (d < second) { second = d; }
+    }
+  }
+  float crack = smoothstep(0.015, 0.07, second - best);
+  float shine = 0.25 + 0.75 * pow(hash(id + 7.7), 2.0);
+  return Foil((0.2 + 0.8 * crack) * shine, hash(id + 3.17) * TAU, hash(id + 11.73), (hash2(id + 5.0) - 0.5) * 0.5);
+}
+Foil glitter(vec2 p) {
+  vec2 g = p * 72.0 * uScale;
+  vec2 cell = floor(g);
+  float sz = mix(0.18, 0.4, hash(cell + 3.0));
+  float m = smoothstep(sz, sz * 0.55, length(fract(g) - 0.5 - (hash2(cell) - 0.5) * 0.5)) * step(0.25, hash(cell + 5.0));
+  return Foil(m, hash(cell + 7.0) * TAU, hash(cell + 9.0), (hash2(cell + 11.0) - 0.5) * 0.9);
+}
+vec3 sparkles(vec2 p, vec3 halfway, vec2 sweep, float awake) {
+  vec2 g = p * 62.0;
+  vec2 cell = floor(g);
+  vec2 d = fract(g) - 0.5 - (hash2(cell) - 0.5) * 0.36;
+  float spin = hash(cell + 3.0) * TAU;
+  d = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * d;
+  vec2 a = abs(d);
+  float hex = max(a.x * 0.866 + a.y * 0.5, a.y);
+  float sz = mix(0.22, 0.38, hash(cell + 2.0));
+  float piece = smoothstep(sz, sz - 0.07, hex) * step(0.42, hash(cell + 4.0));
+  float flash = pow(max(dot(normalize(vec3((hash2(cell + 6.0) - 0.5) * 0.9, 1.0)), halfway), 0.0), 6.0);
+  vec3 tint = hue(dot(sweep, vec2(cos(spin), sin(spin))) * 1.2 + dot(sweep, vec2(0.8, 0.6)) * 0.8 + hash(cell + 8.0) * 0.5);
+  return piece * tint * (0.3 + 1.5 * flash) * awake;
+}
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x / uSize.x, 1.0 - gl_FragCoord.y / uSize.y);
+  vec2 p = vec2(uv.x, uv.y * uAspect);
+  vec2 center = vec2(0.5, 0.5 * uAspect);
+  vec2 q = abs(p - center) - center + uRadius;
+  float outside = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
+  float pixel = 1.0 / uSize.x;
+  float alpha = clamp(0.5 - outside / pixel, 0.0, 1.0);
+  if (alpha <= 0.0) { outColor = vec4(0.0); return; }
+  mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, cos(uTilt.x), sin(uTilt.x), 0.0, -sin(uTilt.x), cos(uTilt.x));
+  mat3 ry = mat3(cos(uTilt.y), 0.0, -sin(uTilt.y), 0.0, 1.0, 0.0, sin(uTilt.y), 0.0, cos(uTilt.y));
+  mat3 turn = rx * ry;
+  vec3 world = turn * vec3(p - center, 0.0);
+  vec3 view = normalize(transpose(turn) * (vec3(0.0, 0.0, uDistance) - world));
+  vec3 lamp = vec3((uLight - 0.5) * vec2(1.1, 1.1 * uAspect), 0.9);
+  vec3 light = normalize(transpose(turn) * (lamp - world));
+  vec3 halfway = normalize(light + view);
+  vec2 sweep = light.xy + view.xy;
+  float sheen = pow(max(halfway.z, 0.0), 10.0);
+  float shine = pow(max(halfway.z, 0.0), 64.0);
+  float borderMask = 1.0 - smoothstep(uFrame - pixel, uFrame + pixel, -outside);
+  Foil f = uPreset == 0 ? bursts(p) : uPreset == 6 ? glitter(p) : shards(p);
+  float phase = dot(sweep, vec2(cos(f.angle), sin(f.angle))) * 0.7 + dot(sweep, vec2(0.8, 0.6)) * 1.1 + f.jitter * 0.5;
+  float tilted = smoothstep(0.015, 0.18, length(sin(uTilt)));
+  float awake = mix(0.18, 1.0, tilted);
+  vec3 foil = hue(phase) * (0.28 + 0.35 * sheen) * uIntensity * f.mask * (1.0 - borderMask) * awake;
+  foil += sparkles(p, halfway, sweep, mix(0.45, 1.0, tilted)) * uEdge * borderMask * 0.65;
+  foil += uFoil * sheen * 0.14 * borderMask;
+  foil += uFoil * (sheen * 0.06 + shine * 0.22) * uGlare;
+  outColor = vec4(clamp(foil, 0.0, 1.0) * alpha, alpha);
+}`;
+
+  const compile = (gl, type, src) => {
+    const s = gl.createShader(type);
+    if (!s) return null;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return s;
+    gl.deleteShader(s);
+    return null;
+  };
+
+  cards.forEach(root => {
+    const rotor = root.querySelector('.holo-card__rotor');
+    const shadow = root.querySelector('.holo-card__shadow');
+    const canvas = root.querySelector('.holo-card__canvas');
+    if (!rotor || !canvas) return;
+    const presetIdx = Math.max(0, PRESETS.indexOf(root.dataset.holoPreset || 'shards'));
+    const pointer = { x: 0.5, y: 0.5, inside: false };
+    const state = { tiltX: 0, tiltY: 0, tiltVX: 0, tiltVY: 0, lightX: 0.36, lightY: 0.26, lightVX: 0, lightVY: 0, lift: 1, liftV: 0, clock: Math.random() * 40 };
+    let raf = 0, last = 0, visible = true, calm = 0;
+
+    const gl = reduced ? null : canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    let program = null, uniforms = {};
+    if (gl) {
+      const vs = compile(gl, gl.VERTEX_SHADER, VERTEX), fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+      if (vs && fs) {
+        program = gl.createProgram();
+        gl.attachShader(program, vs); gl.attachShader(program, fs);
+        gl.bindAttribLocation(program, 0, 'position');
+        gl.linkProgram(program);
+        gl.deleteShader(vs); gl.deleteShader(fs);
+        if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+          ['uSize', 'uAspect', 'uTilt', 'uLight', 'uDistance', 'uPreset', 'uIntensity', 'uScale', 'uEdge', 'uFrame', 'uRadius', 'uGlare', 'uFoil'].forEach(n => {
+            uniforms[n] = gl.getUniformLocation(program, n);
+          });
+          root.setAttribute('data-ready', '');
+        } else { gl.deleteProgram(program); program = null; }
+      }
+    }
+
+    const draw = () => {
+      if (!gl || !program || !canvas.width || !canvas.height) return;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.uniform2f(uniforms.uSize, canvas.width, canvas.height);
+      gl.uniform1f(uniforms.uAspect, canvas.height / canvas.width);
+      gl.uniform2f(uniforms.uTilt, (state.tiltX * Math.PI) / 180, (state.tiltY * Math.PI) / 180);
+      gl.uniform2f(uniforms.uLight, state.lightX, state.lightY);
+      gl.uniform1f(uniforms.uDistance, PERSPECTIVE / Math.max(1, canvas.clientWidth));
+      gl.uniform1i(uniforms.uPreset, presetIdx);
+      gl.uniform1f(uniforms.uIntensity, 0.72);
+      gl.uniform1f(uniforms.uScale, 1.0);
+      gl.uniform1f(uniforms.uEdge, 0.8);
+      gl.uniform1f(uniforms.uFrame, 0.03);
+      gl.uniform1f(uniforms.uRadius, 6 / Math.max(1, canvas.clientWidth));
+      gl.uniform1f(uniforms.uGlare, 0.42);
+      gl.uniform3f(uniforms.uFoil, 1.0, 0.45, 0.56);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const spring = (v, vel, target, k, d, dt) => {
+      const nv = vel + ((target - v) * k - vel * d) * dt;
+      return [v + nv * dt, nv];
+    };
+
+    const tick = now => {
+      raf = 0;
+      if (document.hidden) return;
+      const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
+      last = now;
+      const tiltMax = 10;
+      let tx = 0, ty = 0, lx = 0.36, ly = 0.26, lift = 1;
+      const drifting = !reduced && !pointer.inside;
+      if (pointer.inside && !reduced && finePointer) {
+        tx = (0.5 - pointer.y) * 2 * tiltMax;
+        ty = (pointer.x - 0.5) * 2 * tiltMax;
+        lx = pointer.x; ly = pointer.y; lift = 1.03;
+      } else if (drifting) {
+        state.clock += dt;
+        tx = Math.sin(state.clock * 0.7) * tiltMax * 0.2;
+        ty = Math.sin(state.clock * 0.53 + 1.2) * tiltMax * 0.28;
+        lx = 0.5 + Math.sin(state.clock * 0.41) * 0.38;
+        ly = 0.38 + Math.sin(state.clock * 0.33 + 0.6) * 0.26;
+      }
+      const steps = Math.ceil(dt / (1 / 240)), h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        [state.tiltX, state.tiltVX] = spring(state.tiltX, state.tiltVX, tx, 150, 16, h);
+        [state.tiltY, state.tiltVY] = spring(state.tiltY, state.tiltVY, ty, 150, 16, h);
+        [state.lightX, state.lightVX] = spring(state.lightX, state.lightVX, lx, 220, 30, h);
+        [state.lightY, state.lightVY] = spring(state.lightY, state.lightVY, ly, 220, 30, h);
+        [state.lift, state.liftV] = spring(state.lift, state.liftV, lift, 320, 30, h);
+      }
+      rotor.style.transform = `perspective(${PERSPECTIVE}px) scale(${state.lift}) rotateX(${state.tiltX}deg) rotateY(${state.tiltY}deg)`;
+      if (shadow) shadow.style.transform = `translate(${-state.tiltY * 0.6}px, ${state.tiltX * 0.6}px) scale(${0.92 + (state.lift - 1) * 1.4})`;
+      draw();
+      const motionMag = Math.abs(state.tiltVX) + Math.abs(state.tiltVY) + Math.abs(state.liftV) * 40 + Math.abs(state.tiltX - tx) + Math.abs(state.tiltY - ty);
+      calm = motionMag > 0.02 ? 0 : calm + dt;
+      if (!visible || (!drifting && !pointer.inside && calm > 0.3)) return;
+      raf = requestAnimationFrame(tick);
+    };
+
+    const wake = () => { if (!raf && !reduced) { calm = 0; last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      draw(); wake();
+    };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas);
+    if (typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver(entries => { visible = entries.some(e => e.isIntersecting); if (visible) wake(); }).observe(root);
+    }
+    const track = e => {
+      const rect = root.getBoundingClientRect();
+      pointer.x = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      pointer.y = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      pointer.inside = true;
+      wake();
+    };
+    root.addEventListener('pointerenter', track);
+    root.addEventListener('pointermove', track);
+    root.addEventListener('pointerleave', () => { pointer.inside = false; wake(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && visible) wake(); });
+    resize();
+  });
+}
+
 initBackground();
 initTilt();
 initScrollSlide();
 initAnimatedWorkspaceNav();
+initHoloCards();
 poll();

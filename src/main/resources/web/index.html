@@ -93,10 +93,10 @@
 
       <section id="auth" class="auth-shell" hidden>
         <div class="metrics signed-out-metrics" aria-label="Signed-out system placeholders">
-          <article class="card metric"><div>Server channel <span>↗</span></div><strong>Standby</strong><small>Sign in to open a Java TCP session</small></article>
-          <article class="card metric"><div>Connected clients <span>◈</span></div><strong>Locked</strong><small>Protected until authentication</small></article>
-          <article class="card metric"><div>Transport cipher <span>▤</span></div><strong>AES-256</strong><small>GCM with 96-bit random nonces</small></article>
-          <article class="card metric"><div>Monitoring logs <span>⌁</span></div><strong>Protected</strong><small>Metadata hidden when signed out</small></article>
+          <article class="card metric holo-card" data-holo-preset="shards"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Server channel <span>↗</span></div><strong>Standby</strong><small>Sign in to open a Java TCP session</small></div></div></article>
+          <article class="card metric holo-card" data-holo-preset="bursts"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Connected clients <span>◈</span></div><strong>Locked</strong><small>Protected until authentication</small></div></div></article>
+          <article class="card metric holo-card" data-holo-preset="glitter"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Transport cipher <span>▤</span></div><strong>AES-256</strong><small>GCM with 96-bit random nonces</small></div></div></article>
+          <article class="card metric holo-card" data-holo-preset="shards"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Monitoring logs <span>⌁</span></div><strong>Protected</strong><small>Metadata hidden when signed out</small></div></div></article>
         </div>
 
         <div class="auth-stage">
@@ -149,10 +149,10 @@
       <div id="workspace" hidden>
         <section id="view-overview" class="view">
           <div class="metrics" id="overview-metrics">
-            <article class="card metric"><div>Server status <span>↗</span></div><strong id="server-status">—</strong><small>Java ServerSocket</small></article>
-            <article class="card metric"><div>Connected clients <span>◈</span></div><strong id="client-count">0</strong><small>Authenticated TCP sessions</small></article>
-            <article class="card metric"><div>Messages routed <span>▤</span></div><strong id="message-count">0</strong><small>Accepted into recipient inboxes</small></article>
-            <article class="card metric"><div>Transport errors <span>⌁</span></div><strong id="error-count">0</strong><small>Rejected frames and failed logins</small></article>
+            <article class="card metric holo-card" data-holo-preset="shards"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Server status <span>↗</span></div><strong id="server-status">—</strong><small>Java ServerSocket</small></div></div></article>
+            <article class="card metric holo-card" data-holo-preset="bursts"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Connected clients <span>◈</span></div><strong id="client-count">0</strong><small>Authenticated TCP sessions</small></div></div></article>
+            <article class="card metric holo-card" data-holo-preset="glitter"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Messages routed <span>▤</span></div><strong id="message-count">0</strong><small>Accepted into recipient inboxes</small></div></div></article>
+            <article class="card metric holo-card" data-holo-preset="shards"><span class="holo-card__shadow" aria-hidden="true"></span><div class="holo-card__rotor"><div class="holo-card__face holo-card__face--front"><canvas class="holo-card__canvas" aria-hidden="true"></canvas><div>Transport errors <span>⌁</span></div><strong id="error-count">0</strong><small>Rejected frames and failed logins</small></div></div></article>
           </div>
           <div class="overview-grid" id="overview-fabric">
             <article class="card topology-card">
