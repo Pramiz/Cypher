@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="CYPHER emblem">
-  <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" fill="#000000"/>
-  <path d="M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5" stroke="#FFBE" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
-  <path d="M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" opacity="0.88"/>
-  <circle cx="32" cy="32" r="4.2" fill="#FFBE"/>
-  <line x1="42" y1="32" x2="54" y2="32" stroke="#FFBE" stroke-width="2.2"/>
+  <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="2" fill="#000000"/>
+  <path d="M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" opacity="0.65"/>
+  <circle cx="32" cy="32" r="4.2" fill="#FFFFFF"/>
+  <line x1="42" y1="32" x2="54" y2="32" stroke="#FFFFFF" stroke-width="2.2"/>
   <line x1="8" y1="32" x2="14" y2="32" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2"/>
 </svg>
