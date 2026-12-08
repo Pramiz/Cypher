@@ -25,6 +25,11 @@ class DashboardTest {
                     assertTrue(post(client,base,"state","{}",null).body().contains("test web message"));
                     String lab=post(client,base,"lab","{\"text\":\"verified plaintext\"}",null).body(); assertTrue(lab.contains("\"tamperRejected\":true")); assertTrue(lab.contains("verified plaintext"));
                     var html=client.send(HttpRequest.newBuilder(URI.create(base+"/")).GET().build(),HttpResponse.BodyHandlers.ofString()); assertEquals(200,html.statusCode()); assertTrue(html.body().contains("CYPHER")); assertTrue(html.headers().firstValue("Content-Security-Policy").isPresent());
+                    for(String svg:new String[]{"/favicon.svg","/assets/cypher-symbol.svg","/assets/cypher-logo.svg","/assets/cypher-mono.svg"}) {
+                        var assetRes=client.send(HttpRequest.newBuilder(URI.create(base+svg)).GET().build(),HttpResponse.BodyHandlers.ofString());
+                        assertEquals(200,assetRes.statusCode(),svg);
+                        assertTrue(assetRes.headers().firstValue("Content-Type").orElse("").contains("image/svg+xml"),svg);
+                    }
                     assertEquals(200,post(client,base,"logout","{}",null).statusCode()); assertEquals(401,post(client,base,"state","{}",null).statusCode());
                 }
             }

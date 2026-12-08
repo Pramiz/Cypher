@@ -84,7 +84,7 @@ Cypher/
 │   ├── Wire.java          # bounded framing
 │   ├── Store.java         # SQLite accounts and event metadata
 │   └── Dashboard.java     # localhost HTTP API, sessions, static assets
-├── src/main/resources/web/ # packaged UI and checked-in JS bundle
+├── src/main/resources/web/ # packaged UI, vector logo assets, and checked-in JS bundle
 ├── src/test/java/io/cypher/ # crypto, sockets and HTTP integration tests
 ├── frontend/app.js         # editable dashboard source
 ├── scripts/                # Windows build/run helpers

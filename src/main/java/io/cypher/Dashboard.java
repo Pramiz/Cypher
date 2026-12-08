@@ -161,11 +161,20 @@ public final class Dashboard implements AutoCloseable {
     }
     private void asset(HttpExchange x,String path) throws IOException {
         if(!x.getRequestMethod().equals("GET")) { json(x,405,TcpServer.error("GET required")); return; }
-        String file=switch(path) { case "/" -> "index.html"; case "/app.js" -> "app.js"; case "/style.css" -> "style.css"; default -> null; };
+        String file=switch(path) {
+            case "/" -> "index.html";
+            case "/app.js" -> "app.js";
+            case "/style.css" -> "style.css";
+            case "/favicon.svg" -> "favicon.svg";
+            case "/assets/cypher-symbol.svg" -> "assets/cypher-symbol.svg";
+            case "/assets/cypher-logo.svg" -> "assets/cypher-logo.svg";
+            case "/assets/cypher-mono.svg" -> "assets/cypher-mono.svg";
+            default -> null;
+        };
         if(file==null) { json(x,404,TcpServer.error("Not found")); return; }
         try(var stream=Dashboard.class.getResourceAsStream("/web/"+file)) {
             if(stream==null) { json(x,404,TcpServer.error("Asset missing")); return; }
-            String type=file.endsWith("js")?"text/javascript":file.endsWith("css")?"text/css":"text/html";
+            String type=file.endsWith("js")?"text/javascript":file.endsWith("css")?"text/css":file.endsWith("svg")?"image/svg+xml":"text/html";
             x.getResponseHeaders().set("Content-Type",type+"; charset=utf-8"); byte[] bytes=stream.readAllBytes(); x.sendResponseHeaders(200,bytes.length); x.getResponseBody().write(bytes);
         }
     }

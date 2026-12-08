@@ -1,17 +1,231 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="CYPHER — Secure Every Connection. Java TCP communication and modern cryptography."><title>CYPHER | Secure Every Connection.</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="CYPHER — Secure Every Connection. Java TCP communication, encrypted file transfer, and modern cryptography.">
+  <meta name="theme-color" content="#05080D">
+  <title>CYPHER | Secure Every Connection.</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
 <body>
-<a class="skip-link" href="#main-content">Skip to content</a>
-<aside class="sidebar"><a class="brand" href="/" aria-label="CYPHER home"><span class="brand-icon">C</span>CYPHER<span class="brand-dot"></span></a><div class="tagline">Secure Every Connection.</div><div class="nav-label">WORKSPACE</div><nav aria-label="Main navigation"><button class="nav active" data-view="overview" aria-current="page"><span>◈</span> Overview</button><button class="nav" data-view="messages"><span>▤</span> Secure messaging</button><button class="nav" data-view="lab"><span>⌘</span> Encryption laboratory</button><button class="nav" data-view="events"><span>≡</span> Connection logs</button></nav><div class="sidebar-bottom"><div class="shield">AES-256-GCM</div><p>Encrypted client–server transport<br>Java JCA / JCE</p><div class="version">CYPHER / v1.0.0</div></div></aside>
-<main id="main-content"><header><div class="breadcrumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></div><div class="header-right"><span id="connection" class="badge">Disconnected</span><button id="logout" class="quiet" hidden>Sign out</button></div></header>
-<div class="page"><section class="page-heading"><div><div class="eyebrow">SECURE COMMUNICATION PLATFORM</div><h1 id="page-title">Network overview</h1><p id="page-description">Every connection, accounted for. Every message, protected.</p></div><div class="protocol">TCP <span>/</span> RSA-3072 <span>/</span> AES-256</div></section>
-<div id="notice" role="status" aria-live="polite" hidden></div>
-<section id="auth" class="auth-layout"><div class="auth-intro"><div class="eyebrow">YOUR SECURE WORKSPACE</div><h2>Establish trust<br>before you connect</h2><p>Real Java sockets. Authenticated encryption. A clear view of the network behind every conversation.</p><div class="auth-flow"><span>CLIENT</span><i></i><b>AES-GCM</b><i></i><span>SERVER</span></div><p class="muted">Local demonstration environment. The trusted server decrypts messages for routing.</p></div><form id="auth-form" class="card auth-card"><div class="card-kicker">ACCESS CONTROL</div><h2 id="auth-title">Sign in to CYPHER</h2><p>Connect your encrypted TCP session.</p><label>Username<input name="name" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Your username"></label><label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password" placeholder="At least 12 characters"></label><button class="primary" id="auth-submit">Establish connection</button><button type="button" id="auth-toggle" class="quiet">New here? Create an account</button><small>Sessions expire after one hour. Passwords use salted PBKDF2.</small></form></section>
-<div id="workspace" hidden>
-<section id="view-overview" class="view"><div class="metrics"><article class="card metric"><div>Server status <span>↗</span></div><strong id="server-status">—</strong><small>Java ServerSocket</small></article><article class="card metric"><div>Connected clients <span>◈</span></div><strong id="client-count">0</strong><small>Authenticated TCP sessions</small></article><article class="card metric"><div>Messages routed <span>▤</span></div><strong id="message-count">0</strong><small>Accepted into recipient inboxes</small></article><article class="card metric"><div>Transport errors <span>⌁</span></div><strong id="error-count">0</strong><small>Rejected frames and failed logins</small></article></div>
-<div class="overview-grid"><article class="card topology-card"><div class="card-heading"><div><div class="card-kicker">LIVE TOPOLOGY</div><h2>Connection fabric</h2></div><span class="badge">Loopback network</span></div><svg id="topology" viewBox="0 0 660 300" role="img" aria-label="Live client connections to CYPHER server"></svg><div class="topology-foot"><span><i class="legend-line"></i> Encrypted TCP channel</span><span id="tcp-port">Port —</span></div></article><article class="card posture"><div class="card-kicker">CRYPTOGRAPHIC POSTURE</div><h2>Protection by design</h2><div class="posture-row"><span>Message encryption</span><b>AES-256-GCM</b></div><div class="posture-row"><span>Session key protection</span><b>RSA-OAEP / SHA-256</b></div><div class="posture-row"><span>Nonce generation</span><b>96-bit / SecureRandom</b></div><div class="posture-row"><span>Authentication tag</span><b>128-bit</b></div><div class="posture-row"><span>Password derivation</span><b>PBKDF2 / SHA-256</b></div><div class="trust-note">Trusted server architecture<br><small>Messages are decrypted for routing, then encrypted for the receiving client.</small></div></article></div>
-<article class="card"><div class="card-heading"><div><div class="card-kicker">RECENT ACTIVITY</div><h2>Network event stream</h2></div><button class="quiet" data-view="events">View all logs</button></div><div id="recent-events"></div></article></section>
-<section id="view-messages" class="view" hidden><div class="messaging-grid"><article class="card"><div class="card-kicker">ENCRYPTED CHANNEL</div><h2>Compose a message</h2><p>Route a message to another connected client.</p><form id="send-form"><label>Recipient<select id="recipient" name="to" required><option value="">No clients available</option></select></label><label>Message<textarea name="text" required maxlength="4096" rows="7" placeholder="Write a secure message…"></textarea></label><button class="primary">Encrypt &amp; send</button></form><p class="muted">Acknowledgment confirms inbox acceptance. Inbox messages are held in memory until polled.</p></article><article class="card"><div class="card-heading"><div><div class="card-kicker">SESSION HISTORY</div><h2>Your conversations</h2></div><button class="quiet" id="clear-messages">Clear view</button></div><div id="conversation" class="conversation"><p class="empty">No messages in this browser session.</p></div></article></div><div class="file-grid"><article class="card"><div class="card-kicker">ENCRYPTED FILE TRANSFER</div><h2>Send a file over TCP</h2><p>Files up to 10 MiB are split into 32 KiB chunks, encrypted with AES-256-GCM over Java TCP, and verified with SHA-256.</p><form id="file-form"><label>Recipient<select id="file-recipient" name="to" required><option value="">No clients available</option></select></label><label>Choose file<input id="file-input" type="file" aria-label="Choose file to encrypt and send"></label><div id="file-meta" class="file-meta" hidden></div><div id="file-progress-wrap" class="file-progress-wrap" hidden><progress id="file-progress" max="100" value="0" aria-label="Acknowledged upload progress"></progress><div id="file-progress-text" class="muted"></div></div><div class="file-actions"><button type="submit" id="file-send" class="primary">Encrypt &amp; send file</button><button type="button" id="file-cancel" class="quiet" hidden>Cancel transfer</button></div></form><p class="muted">Progress reflects bytes acknowledged by the Java TCP server. Temporary server storage expires after 10 minutes or on download/disconnect.</p></article><article class="card"><div class="card-heading"><div><div class="card-kicker">TRANSFER QUEUE</div><h2>Sent &amp; received files</h2></div><span class="badge">SHA-256 verified</span></div><div id="file-transfers" class="file-transfers"><p class="empty">No file transfers in this browser session.</p></div><p class="muted">Downloading streams the SHA-256-verified file from the Java server over TCP. Once handed to your browser's download manager, saving or opening the file on your device cannot be confirmed by CYPHER.</p></article></div></section>
-<section id="view-lab" class="view" hidden><div class="lab-grid"><article class="card"><div class="card-kicker">JAVA CRYPTOGRAPHY LAB</div><h2>Inspect the encryption lifecycle</h2><p>Generate a fresh key and nonce, encrypt, recover the plaintext, and test a modified authentication tag.</p><form id="lab-form"><label>Plaintext<textarea name="text" rows="6" required maxlength="4096" placeholder="Enter text to protect">Secure Every Connection.</textarea></label><button class="primary">Run cryptographic demonstration</button></form><div class="lab-steps"><span>Plaintext</span><span>AES-GCM</span><span>Ciphertext</span><span>Verified plaintext</span></div></article><article class="card" id="lab-result"><div class="card-kicker">AUTHENTICATED ENCRYPTION</div><h2>Results appear here</h2><p class="muted">All cryptographic operations run in Java. No keys are returned to the browser or stored in the database.</p><label>Nonce (Base64)<output id="lab-nonce">—</output></label><label>Ciphertext + tag (Base64)<output id="lab-ciphertext">—</output></label><label>Recovered plaintext<output id="lab-recovered">—</output></label><div class="badge" id="lab-tamper">Tamper verification pending</div></article></div></section>
-<section id="view-events" class="view" hidden><article class="card"><div class="card-heading"><div><div class="card-kicker">OBSERVABILITY</div><h2>Connection &amp; security logs</h2></div><span class="badge">Latest 100 events</span></div><p class="muted">Metadata only. Message bodies, passwords and session keys are never recorded.</p><div id="all-events"></div></article></section>
-</div><footer><span>CYPHER <span class="muted">/ Secure Every Connection.</span></span><span>Computer Networks · AAT project</span></footer></div></main></body></html>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="CYPHER home">
+      <img src="/assets/cypher-symbol.svg" alt="" width="34" height="34" class="brand-mark">
+      <span>CYPHER<span class="brand-dot" aria-hidden="true"></span></span>
+    </a>
+    <div class="tagline">Secure Every Connection.</div>
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      <button class="nav active" data-view="overview" aria-current="page"><span aria-hidden="true">◈</span> Overview</button>
+      <button class="nav protected-nav" data-view="messages" disabled aria-disabled="true"><span aria-hidden="true">▤</span> Secure messaging</button>
+      <button class="nav protected-nav" data-view="lab" disabled aria-disabled="true"><span aria-hidden="true">⌘</span> Encryption laboratory</button>
+      <button class="nav protected-nav" data-view="events" disabled aria-disabled="true"><span aria-hidden="true">≡</span> Connection logs</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="shield">AES-256-GCM</div>
+      <p>Encrypted client–server transport<br>Java JCA / JCE</p>
+      <div class="version">CYPHER / v1.0.0</div>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <header id="app-header">
+      <div class="breadcrumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></div>
+      <div class="header-right">
+        <span id="connection" class="badge">Checking session</span>
+        <button id="logout" class="quiet" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <div class="page">
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow">SECURE COMMUNICATION PLATFORM</div>
+          <h1 id="page-title" tabindex="-1">Network overview</h1>
+          <p id="page-description">Every connection, accounted for. Every message and file, protected.</p>
+        </div>
+        <div class="protocol">TCP <span>/</span> RSA-3072 <span>/</span> AES-256-GCM</div>
+      </section>
+
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="auth" class="auth-shell" hidden>
+        <div class="metrics signed-out-metrics" aria-label="Signed-out system placeholders">
+          <article class="card metric"><div>Server channel <span>↗</span></div><strong>Standby</strong><small>Sign in to open a Java TCP session</small></article>
+          <article class="card metric"><div>Connected clients <span>◈</span></div><strong>Locked</strong><small>Protected until authentication</small></article>
+          <article class="card metric"><div>Transport cipher <span>▤</span></div><strong>AES-256</strong><small>GCM with 96-bit random nonces</small></article>
+          <article class="card metric"><div>Monitoring logs <span>⌁</span></div><strong>Protected</strong><small>Metadata hidden when signed out</small></article>
+        </div>
+
+        <div class="auth-stage">
+          <form id="auth-form" class="card auth-card">
+            <div class="auth-brand-row">
+              <img src="/assets/cypher-symbol.svg" alt="" width="40" height="40">
+              <div>
+                <div class="card-kicker">ACCESS CONTROL</div>
+                <h2 id="auth-title">Sign in to CYPHER</h2>
+              </div>
+            </div>
+            <p class="auth-subtitle">Authenticate to establish your encrypted Java TCP session and unlock network telemetry.</p>
+            <label>Username
+              <input name="name" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Your username">
+            </label>
+            <label>Password
+              <input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password" placeholder="At least 12 characters">
+            </label>
+            <button type="submit" class="primary" id="auth-submit">Establish connection</button>
+            <button type="button" id="auth-toggle" class="quiet">New here? Create an account</button>
+            <small class="auth-footnote">Sessions expire after one hour. Passwords use salted PBKDF2-HMAC-SHA256.</small>
+          </form>
+        </div>
+
+        <div class="overview-grid signed-out-grid">
+          <article class="card locked-panel">
+            <div class="card-heading">
+              <div>
+                <div class="card-kicker">LIVE TOPOLOGY</div>
+                <h2>Connection fabric</h2>
+              </div>
+              <span class="badge warn">Authentication required</span>
+            </div>
+            <div class="locked-placeholder">
+              <p>Live client nodes, active session counts, and connection history are hidden until you sign in.</p>
+            </div>
+          </article>
+          <article class="card posture">
+            <div class="card-kicker">CRYPTOGRAPHIC POSTURE</div>
+            <h2>Protection by design</h2>
+            <div class="posture-row"><span>Message &amp; file cipher</span><b>AES-256-GCM</b></div>
+            <div class="posture-row"><span>Session key protection</span><b>RSA-OAEP / SHA-256</b></div>
+            <div class="posture-row"><span>File integrity check</span><b>SHA-256</b></div>
+            <div class="posture-row"><span>Password derivation</span><b>PBKDF2 / SHA-256</b></div>
+            <div class="trust-note">Trusted server architecture<br><small>Messages and file chunks are decrypted for routing, then encrypted for the receiving client.</small></div>
+          </article>
+        </div>
+      </section>
+
+      <div id="workspace" hidden>
+        <section id="view-overview" class="view">
+          <div class="metrics" id="overview-metrics">
+            <article class="card metric"><div>Server status <span>↗</span></div><strong id="server-status">—</strong><small>Java ServerSocket</small></article>
+            <article class="card metric"><div>Connected clients <span>◈</span></div><strong id="client-count">0</strong><small>Authenticated TCP sessions</small></article>
+            <article class="card metric"><div>Messages routed <span>▤</span></div><strong id="message-count">0</strong><small>Accepted into recipient inboxes</small></article>
+            <article class="card metric"><div>Transport errors <span>⌁</span></div><strong id="error-count">0</strong><small>Rejected frames and failed logins</small></article>
+          </div>
+          <div class="overview-grid" id="overview-fabric">
+            <article class="card topology-card">
+              <div class="card-heading"><div><div class="card-kicker">LIVE TOPOLOGY</div><h2>Connection fabric</h2></div><span class="badge">Loopback network</span></div>
+              <svg id="topology" viewBox="0 0 660 300" role="img" aria-label="Live client connections to CYPHER server"></svg>
+              <div class="topology-foot"><span><i class="legend-line"></i> Encrypted TCP channel (illustrative pulse)</span><span id="tcp-port">Port —</span></div>
+            </article>
+            <article class="card posture">
+              <div class="card-kicker">CRYPTOGRAPHIC POSTURE</div>
+              <h2>Protection by design</h2>
+              <div class="posture-row"><span>Message &amp; file cipher</span><b>AES-256-GCM</b></div>
+              <div class="posture-row"><span>Session key protection</span><b>RSA-OAEP / SHA-256</b></div>
+              <div class="posture-row"><span>Nonce generation</span><b>96-bit / SecureRandom</b></div>
+              <div class="posture-row"><span>Authentication tag</span><b>128-bit</b></div>
+              <div class="posture-row"><span>Password derivation</span><b>PBKDF2 / SHA-256</b></div>
+              <div class="trust-note">Trusted server architecture<br><small>Messages and file chunks are decrypted for routing, then encrypted for the receiving client.</small></div>
+            </article>
+          </div>
+          <article class="card" id="overview-activity">
+            <div class="card-heading"><div><div class="card-kicker">RECENT ACTIVITY</div><h2>Network event stream</h2></div><button class="quiet" data-view="events">View all logs</button></div>
+            <div id="recent-events"></div>
+          </article>
+        </section>
+
+        <section id="view-messages" class="view" hidden>
+          <div class="messaging-grid">
+            <article class="card">
+              <div class="card-kicker">ENCRYPTED CHANNEL</div>
+              <h2>Compose a message</h2>
+              <p>Route a message to another connected client.</p>
+              <form id="send-form">
+                <label>Recipient<select id="recipient" name="to" required><option value="">No clients available</option></select></label>
+                <label>Message<textarea name="text" required maxlength="4096" rows="7" placeholder="Write a secure message…"></textarea></label>
+                <button type="submit" class="primary">Encrypt &amp; send</button>
+              </form>
+              <p class="muted">Acknowledgment confirms inbox acceptance. Inbox messages are held in memory until polled.</p>
+            </article>
+            <article class="card">
+              <div class="card-heading"><div><div class="card-kicker">SESSION HISTORY</div><h2>Your conversations</h2></div><button class="quiet" id="clear-messages">Clear view</button></div>
+              <div id="conversation" class="conversation"><p class="empty">No messages in this browser session.</p></div>
+            </article>
+          </div>
+
+          <div class="file-grid">
+            <article class="card">
+              <div class="card-kicker">ENCRYPTED FILE TRANSFER</div>
+              <h2>Send a file over TCP</h2>
+              <p>Files up to 10 MiB are split into 32 KiB chunks, encrypted with AES-256-GCM over Java TCP, and verified with SHA-256.</p>
+              <form id="file-form">
+                <label>Recipient<select id="file-recipient" name="to" required><option value="">No clients available</option></select></label>
+                <label>Choose file<input id="file-input" type="file" aria-label="Choose file to encrypt and send"></label>
+                <div id="file-meta" class="file-meta" hidden></div>
+                <div id="file-progress-wrap" class="file-progress-wrap" hidden>
+                  <progress id="file-progress" max="100" value="0" aria-label="Acknowledged upload progress"></progress>
+                  <div id="file-progress-text" class="muted"></div>
+                </div>
+                <div class="file-actions">
+                  <button type="submit" id="file-send" class="primary">Encrypt &amp; send file</button>
+                  <button type="button" id="file-cancel" class="quiet" hidden>Cancel transfer</button>
+                </div>
+              </form>
+              <p class="muted">Progress reflects bytes acknowledged by the Java TCP server. Temporary server storage expires after 10 minutes or on download/disconnect.</p>
+            </article>
+            <article class="card">
+              <div class="card-heading"><div><div class="card-kicker">TRANSFER QUEUE</div><h2>Sent &amp; received files</h2></div><span class="badge">SHA-256 verified</span></div>
+              <div id="file-transfers" class="file-transfers"><p class="empty">No file transfers in this browser session.</p></div>
+              <p class="muted">Downloading streams the SHA-256-verified file from the Java server over TCP. Once handed to your browser's download manager, saving or opening the file on your device cannot be confirmed by CYPHER.</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-lab" class="view" hidden>
+          <div class="lab-grid">
+            <article class="card">
+              <div class="card-kicker">JAVA CRYPTOGRAPHY LAB</div>
+              <h2>Inspect the encryption lifecycle</h2>
+              <p>Generate a fresh key and nonce, encrypt, recover the plaintext, and test a modified authentication tag.</p>
+              <form id="lab-form">
+                <label>Plaintext<textarea name="text" rows="6" required maxlength="4096" placeholder="Enter text to protect">Secure Every Connection.</textarea></label>
+                <button type="submit" class="primary">Run cryptographic demonstration</button>
+              </form>
+              <div class="lab-steps"><span>Plaintext</span><span>AES-GCM</span><span>Ciphertext</span><span>Verified plaintext</span></div>
+            </article>
+            <article class="card" id="lab-result">
+              <div class="card-kicker">AUTHENTICATED ENCRYPTION</div>
+              <h2>Results appear here</h2>
+              <p class="muted">All cryptographic operations run in Java. No keys are returned to the browser or stored in the database.</p>
+              <label>Nonce (Base64)<output id="lab-nonce">—</output></label>
+              <label>Ciphertext + tag (Base64)<output id="lab-ciphertext">—</output></label>
+              <label>Recovered plaintext<output id="lab-recovered">—</output></label>
+              <div class="badge" id="lab-tamper">Tamper verification pending</div>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-events" class="view" hidden>
+          <article class="card">
+            <div class="card-heading"><div><div class="card-kicker">OBSERVABILITY</div><h2>Connection &amp; security logs</h2></div><span class="badge">Latest 100 events</span></div>
+            <p class="muted">Metadata only. Message bodies, file contents, passwords and session keys are never recorded.</p>
+            <div id="all-events"></div>
+          </article>
+        </section>
+      </div>
+
+      <footer>
+        <span>CYPHER <span class="muted">/ Secure Every Connection.</span></span>
+        <span>Computer Networks · AAT project</span>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

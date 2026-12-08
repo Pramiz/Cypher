@@ -1,4 +1,4 @@
-import { animate as motion } from 'motion';
+import { animate as motion, stagger } from 'motion';
 import { animate } from 'animejs';
 
 const $ = (id) => document.getElementById(id);
@@ -6,23 +6,57 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const CHUNK_SIZE = 32 * 1024;
 let register = false, currentUser = '', lastClients = '', polling = false, timer, packetAnimation;
 let activeUpload = null;
+let initialCheckDone = false;
 const transfers = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 const views = {
-  overview: ['Network overview', 'Every connection, accounted for. Every message, protected.'],
+  overview: ['Network overview', 'Every connection, accounted for. Every message and file, protected.'],
   messages: ['Secure messaging', 'Protected text messaging and encrypted file transfer between Java TCP clients.'],
   lab: ['Encryption laboratory', 'Explore authenticated encryption with real Java cryptographic operations.'],
   events: ['Connection logs', 'Inspect connection history, transmission metadata and security events.'],
 };
-function notice(message, error = false) { $('notice').textContent = message; $('notice').className = error ? 'error' : ''; $('notice').hidden = false; }
+
+function safeMotion(target, keyframes, options) {
+  if (reduced || !target) return null;
+  try { return motion(target, keyframes, options); } catch { return null; }
+}
+
+function notice(message, error = false) {
+  const el = $('notice');
+  el.textContent = message;
+  el.className = error ? 'error' : '';
+  el.hidden = false;
+  safeMotion(el, { opacity: [0, 1], y: [-4, 0] }, { duration: 0.18 });
+}
+
 async function api(path, data = {}) {
-  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const response = await fetch(`/api/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
   const result = await response.json();
-  if (!response.ok || !result.ok) { const err = new Error(result.message || 'Request failed'); err.status = response.status; throw err; }
+  if (!response.ok || !result.ok) {
+    const err = new Error(result.message || 'Request failed');
+    err.status = response.status;
+    throw err;
+  }
   return result;
 }
+
+function setProtectedNav(enabled) {
+  document.querySelectorAll('.protected-nav').forEach(btn => {
+    btn.disabled = !enabled;
+    if (enabled) btn.removeAttribute('aria-disabled');
+    else btn.setAttribute('aria-disabled', 'true');
+  });
+}
+
 function selectView(view) {
   if (!views[view]) return;
+  if (view !== 'overview' && !currentUser) return;
   for (const [key] of Object.entries(views)) $(`view-${key}`).hidden = key !== view;
   document.querySelectorAll('.nav').forEach(el => {
     const active = el.dataset.view === view;
@@ -30,78 +64,180 @@ function selectView(view) {
     if (active) el.setAttribute('aria-current', 'page');
     else el.removeAttribute('aria-current');
   });
-  $('page-title').textContent = views[view][0]; $('page-description').textContent = views[view][1];
+  $('page-title').textContent = views[view][0];
+  $('page-description').textContent = views[view][1];
   $('crumb').textContent = view === 'overview' ? 'Overview' : views[view][0];
-  if (!reduced) motion($(`view-${view}`), { opacity: [0, 1], y: [6, 0] }, { duration: .25 });
+  safeMotion($(`view-${view}`), { opacity: [0, 1], y: [6, 0] }, { duration: 0.22 });
 }
-document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => selectView(button.dataset.view)));
+
+document.querySelectorAll('[data-view]').forEach(button => {
+  button.addEventListener('click', () => selectView(button.dataset.view));
+});
+
 $('auth-toggle').addEventListener('click', () => {
-  register = !register; $('auth-title').textContent = register ? 'Create your account' : 'Sign in to CYPHER';
+  register = !register;
+  $('auth-title').textContent = register ? 'Create your account' : 'Sign in to CYPHER';
   $('auth-submit').textContent = register ? 'Create secure account' : 'Establish connection';
   $('auth-toggle').textContent = register ? 'Already registered? Sign in' : 'New here? Create an account';
   $('auth-form').elements.password.autocomplete = register ? 'new-password' : 'current-password';
+  safeMotion($('auth-form'), { opacity: [0.85, 1] }, { duration: 0.16 });
 });
-function signedOut() {
-  clearTimeout(timer); currentUser = ''; lastClients = ''; activeUpload = null; transfers.clear();
-  $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
-  $('connection').className = 'badge'; $('connection').textContent = 'Disconnected';
-  $('conversation').replaceChildren();
-  $('file-meta').hidden = true; $('file-progress-wrap').hidden = true; $('file-cancel').hidden = true;
+
+function signedOut(resetOverview = true) {
+  clearTimeout(timer);
+  currentUser = '';
+  lastClients = '';
+  activeUpload = null;
+  transfers.clear();
+  setProtectedNav(false);
+  if (resetOverview) selectView('overview');
+  $('auth').hidden = false;
+  $('workspace').hidden = true;
+  $('logout').hidden = true;
+  $('connection').className = 'badge';
+  $('connection').textContent = 'Signed out';
+  $('conversation').replaceChildren(element('p', 'No messages in this browser session.', 'empty'));
+  $('file-meta').hidden = true;
+  $('file-progress-wrap').hidden = true;
+  $('file-cancel').hidden = true;
   renderTransfers();
   packetAnimation?.pause();
+  safeMotion($('auth'), { opacity: [0, 1], y: [6, 0] }, { duration: 0.22 });
 }
+
+function revealOverviewStagger() {
+  if (reduced) return;
+  safeMotion($('app-header'), { opacity: [0.5, 1] }, { duration: 0.2 });
+  safeMotion('#overview-metrics .card', { opacity: [0, 1], y: [8, 0] }, { duration: 0.24, delay: stagger(0.05) });
+  safeMotion($('overview-fabric'), { opacity: [0, 1], y: [10, 0] }, { duration: 0.26, delay: 0.14 });
+  safeMotion($('overview-activity'), { opacity: [0, 1], y: [10, 0] }, { duration: 0.26, delay: 0.21 });
+}
+
 $('auth-form').addEventListener('submit', async event => {
-  event.preventDefault(); const button = $('auth-submit'); button.disabled = true;
+  event.preventDefault();
+  const button = $('auth-submit');
+  const form = event.target;
+  const originalLabel = register ? 'Create secure account' : 'Establish connection';
+  button.disabled = true;
+  button.textContent = register ? 'Creating account…' : 'Establishing connection…';
   try {
-    const data = Object.fromEntries(new FormData(event.target));
-    await api(register ? 'register' : 'login', data); event.target.elements.password.value = '';
-    if (register) { $('auth-toggle').click(); notice('Account created. Sign in to establish your TCP session.'); }
-    else { $('notice').hidden = true; await poll(); }
-  } catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+    const data = Object.fromEntries(new FormData(form));
+    await api(register ? 'register' : 'login', data);
+    form.elements.password.value = '';
+    if (register) {
+      $('auth-toggle').click();
+      notice('Account created. Sign in to establish your TCP session.');
+      button.disabled = false;
+    } else {
+      button.textContent = 'Connection established';
+      $('notice').hidden = true;
+      const outAnim = safeMotion($('auth'), { opacity: [1, 0], y: [0, -8] }, { duration: 0.18 });
+      if (outAnim?.finished) { try { await outAnim.finished; } catch {} }
+      await poll(true);
+      $('page-title').focus({ preventScroll: true });
+      button.textContent = originalLabel;
+      button.disabled = false;
+    }
+  } catch (error) {
+    form.elements.password.value = '';
+    notice(error.message, true);
+    safeMotion($('auth-form'), { x: [0, -3, 3, -2, 0] }, { duration: 0.24 });
+    button.textContent = originalLabel;
+    button.disabled = false;
+  }
 });
-$('logout').addEventListener('click', async () => { try { await api('logout'); signedOut(); notice('Your TCP session has been closed.'); } catch (error) { notice(error.message, true); } });
-function element(tag, text, cls) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (cls) node.className = cls; return node; }
+
+$('logout').addEventListener('click', async () => {
+  const btn = $('logout');
+  btn.disabled = true;
+  try {
+    await api('logout');
+    signedOut();
+    notice('Your TCP session has been closed.');
+  } catch (error) {
+    notice(error.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
 function eventsInto(id, events) {
-  const target = $(id); target.replaceChildren();
+  const target = $(id);
+  target.replaceChildren();
   if (!events.length) { target.append(element('p', 'No network activity recorded yet.', 'empty')); return; }
   for (const event of events) {
-    const row = element('div', undefined, 'event-row'); const time = element('time', new Date(event.at).toLocaleTimeString()); time.title = event.at;
-    row.append(time, element('span', event.kind, 'event-kind'), element('span', event.actor), element('span', event.detail, 'event-detail')); target.append(row);
+    const row = element('div', undefined, 'event-row');
+    const time = element('time', new Date(event.at).toLocaleTimeString());
+    time.title = event.at;
+    row.append(time, element('span', event.kind, 'event-kind'), element('span', event.actor), element('span', event.detail, 'event-detail'));
+    target.append(row);
   }
 }
-function svgNode(tag, attrs, text) { const node = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value); if (text) node.textContent = text; return node; }
+
+function svgNode(tag, attrs, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  if (text) node.textContent = text;
+  return node;
+}
+
 function topology(clients) {
-  const signature = JSON.stringify(clients); if (signature === lastClients) return; lastClients = signature;
-  const svg = $('topology'); packetAnimation?.pause(); svg.replaceChildren();
+  const signature = JSON.stringify(clients);
+  if (signature === lastClients) return;
+  lastClients = signature;
+  const svg = $('topology');
+  packetAnimation?.pause();
+  svg.replaceChildren();
   const shown = clients.slice(0, 8);
   shown.forEach((name, index) => {
-    const angle = -Math.PI / 2 + index * 2 * Math.PI / Math.max(shown.length, 3); const x = 330 + Math.cos(angle) * 220, y = 150 + Math.sin(angle) * 106;
-    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#2f536d', 'stroke-width': 1.3 }));
-    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#76c4ff', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
-    svg.append(svgNode('rect', { x: x - 48, y: y - 19, width: 96, height: 38, rx: 5, fill: '#152331', stroke: '#345673' }));
-    svg.append(svgNode('text', { x, y: y + 5, 'text-anchor': 'middle', fill: '#c5e3f7' }, name));
+    const angle = -Math.PI / 2 + index * 2 * Math.PI / Math.max(shown.length, 3);
+    const x = 330 + Math.cos(angle) * 220, y = 150 + Math.sin(angle) * 106;
+    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#1F3A5C', 'stroke-width': 1.4 }));
+    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#72C9FF', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
+    svg.append(svgNode('rect', { x: x - 50, y: y - 19, width: 100, height: 38, rx: 5, fill: '#0D1624', stroke: '#258BFF' }));
+    svg.append(svgNode('text', { x, y: y + 5, 'text-anchor': 'middle', fill: '#F2F7FF' }, name));
   });
-  svg.append(svgNode('rect', { x: 272, y: 116, width: 116, height: 68, rx: 7, fill: '#1b3145', stroke: '#72acdb' }));
-  svg.append(svgNode('text', { x: 330, y: 145, 'text-anchor': 'middle', fill: '#e4f2ff' }, 'CYPHER'));
-  svg.append(svgNode('text', { x: 330, y: 167, 'text-anchor': 'middle', fill: '#85a6c2', 'font-size': 10 }, 'JAVA TCP SERVER'));
-  if (clients.length > 8) svg.append(svgNode('text', { x: 20, y: 287, fill: '#88a2b8' }, `+ ${clients.length - 8} additional clients`));
-  if (!reduced && shown.length) packetAnimation = animate(svg.querySelectorAll('.packet'), { strokeDashoffset: [102, 0], duration: 3600, loop: true, ease: 'linear' });
+  svg.append(svgNode('rect', { x: 270, y: 116, width: 120, height: 68, rx: 6, fill: '#122136', stroke: '#72C9FF' }));
+  svg.append(svgNode('text', { x: 330, y: 145, 'text-anchor': 'middle', fill: '#F2F7FF' }, 'CYPHER'));
+  svg.append(svgNode('text', { x: 330, y: 167, 'text-anchor': 'middle', fill: '#72C9FF', 'font-size': 10 }, 'JAVA TCP SERVER'));
+  if (clients.length > 8) svg.append(svgNode('text', { x: 20, y: 287, fill: '#A8B8CF' }, `+ ${clients.length - 8} additional clients`));
+  if (!reduced && shown.length) {
+    packetAnimation = animate(svg.querySelectorAll('.packet'), { strokeDashoffset: [102, 0], duration: 3600, loop: true, ease: 'linear' });
+  }
 }
+
 function addMessage(message, received) {
-  const container = $('conversation'); container.querySelector('.empty')?.remove();
+  const container = $('conversation');
+  container.querySelector('.empty')?.remove();
   const box = element('article', undefined, `message${received ? ' received' : ''}`);
-  box.append(element('div', `${message.from} → ${message.to} · ${new Date(message.at).toLocaleTimeString()}`, 'message-meta'), element('p', message.text), element('small', received ? 'Decrypted and authenticated · AES-256-GCM' : 'Server acknowledgment · accepted into recipient inbox'));
-  container.append(box); while (container.children.length > 100) container.firstElementChild.remove(); container.scrollTop = container.scrollHeight;
+  box.append(
+    element('div', `${message.from} → ${message.to} · ${new Date(message.at).toLocaleTimeString()}`, 'message-meta'),
+    element('p', message.text),
+    element('small', received ? 'Decrypted and authenticated · AES-256-GCM' : 'Server acknowledgment · accepted into recipient inbox')
+  );
+  container.append(box);
+  while (container.children.length > 100) container.firstElementChild.remove();
+  container.scrollTop = container.scrollHeight;
 }
+
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB (${bytes.toLocaleString()} B)`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB (${bytes.toLocaleString()} B)`;
 }
+
 async function sha256Hex(file) {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
+
 function statusLabel(status) {
   switch (status) {
     case 'SERVER_ACCEPTED': return ['Server accepted', 'badge'];
@@ -115,8 +251,10 @@ function statusLabel(status) {
     default: return [status, 'badge'];
   }
 }
+
 function renderTransfers() {
-  const target = $('file-transfers'); target.replaceChildren();
+  const target = $('file-transfers');
+  target.replaceChildren();
   if (!transfers.size) { target.append(element('p', 'No file transfers in this browser session.', 'empty')); return; }
   const items = Array.from(transfers.values()).reverse();
   for (const item of items) {
@@ -141,8 +279,15 @@ function renderTransfers() {
       cancel.type = 'button';
       cancel.addEventListener('click', async () => {
         cancel.disabled = true;
-        try { await api('file/cancel', { id: item.id }); item.status = 'CANCELLED'; renderTransfers(); notice('File transfer cancelled and temporary storage removed.'); }
-        catch (error) { notice(error.message, true); cancel.disabled = false; }
+        try {
+          await api('file/cancel', { id: item.id });
+          item.status = 'CANCELLED';
+          renderTransfers();
+          notice('File transfer cancelled and temporary storage removed.');
+        } catch (error) {
+          notice(error.message, true);
+          cancel.disabled = false;
+        }
       });
       actions.append(cancel);
     }
@@ -151,8 +296,10 @@ function renderTransfers() {
     target.append(card);
   }
 }
+
 async function downloadTransfer(item, button) {
   button.disabled = true;
+  button.textContent = 'Downloading…';
   try {
     const response = await fetch(`/api/file/download?id=${encodeURIComponent(item.id)}`);
     if (!response.ok) {
@@ -163,37 +310,61 @@ async function downloadTransfer(item, button) {
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = item.filename || 'download.bin';
-    document.body.append(link); link.click(); link.remove();
+    link.href = url;
+    link.download = item.filename || 'download.bin';
+    document.body.append(link);
+    link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     item.status = 'DOWNLOADED';
     renderTransfers();
     notice(`Verified download handed to browser for ${item.filename}.`);
   } catch (error) {
     notice(error.message, true);
+    button.textContent = 'Download';
     button.disabled = false;
   }
 }
+
 function syncRecipients(selectId, clients) {
   const select = $(selectId), previous = select.value;
   select.replaceChildren(new Option('Select a connected client', ''));
   for (const name of clients) select.add(new Option(name === currentUser ? `${name} (self test)` : name, name));
   if (clients.includes(previous)) select.value = previous;
 }
-async function poll() {
-  if (polling) return; polling = true; clearTimeout(timer);
+
+async function poll(justLoggedIn = false) {
+  if (polling) return;
+  polling = true;
+  clearTimeout(timer);
   try {
-    const state = await api('state'); currentUser = state.name; $('auth').hidden = true; $('workspace').hidden = false; $('logout').hidden = false;
-    $('connection').textContent = `${state.name} / connected`; $('connection').className = 'badge connected';
-    $('server-status').textContent = state.stats.online ? 'Online' : 'Offline'; $('client-count').textContent = state.stats.activeClients;
-    $('message-count').textContent = state.stats.messages; $('error-count').textContent = state.stats.errors; $('tcp-port').textContent = `TCP / ${state.stats.tcpPort}`;
+    const state = await api('state');
+    const wasSignedOut = !currentUser;
+    currentUser = state.name;
+    setProtectedNav(true);
+    $('auth').hidden = true;
+    $('workspace').hidden = false;
+    $('logout').hidden = false;
+    $('connection').textContent = `${state.name} / connected`;
+    $('connection').className = 'badge connected';
+    $('server-status').textContent = state.stats.online ? 'Online' : 'Offline';
+    $('client-count').textContent = state.stats.activeClients;
+    $('message-count').textContent = state.stats.messages;
+    $('error-count').textContent = state.stats.errors;
+    $('tcp-port').textContent = `TCP / ${state.stats.tcpPort}`;
     syncRecipients('recipient', state.stats.clients);
     syncRecipients('file-recipient', state.stats.clients);
-    topology(state.stats.clients); eventsInto('recent-events', state.events.slice(0, 5)); eventsInto('all-events', state.events);
+    topology(state.stats.clients);
+    eventsInto('recent-events', state.events.slice(0, 5));
+    eventsInto('all-events', state.events);
     for (const message of state.messages) addMessage(message, true);
     let transferChanged = false;
     for (const file of (state.files || [])) {
-      transfers.set(file.id, { id: file.id, direction: 'received', from: file.from, to: file.to, filename: file.filename, size: file.size, at: file.at, status: file.status || 'READY', sha256: file.sha256 });
+      transfers.set(file.id, {
+        id: file.id, direction: 'received', from: file.from, to: file.to,
+        filename: file.filename, size: file.size, at: file.at,
+        status: file.status || 'READY', sha256: file.sha256,
+      });
       transferChanged = true;
     }
     for (const upd of (state.fileUpdates || [])) {
@@ -201,15 +372,45 @@ async function poll() {
       if (existing) { existing.status = upd.status; transferChanged = true; }
     }
     if (transferChanged) renderTransfers();
-  } catch (error) { if (error.status === 401) { signedOut(); } else if (currentUser) notice(error.message, true); }
-  finally { polling = false; if (currentUser) timer = setTimeout(poll, 2000); }
+    if (justLoggedIn || (wasSignedOut && !initialCheckDone)) revealOverviewStagger();
+  } catch (error) {
+    if (error.status === 401) {
+      signedOut(initialCheckDone);
+    } else if (currentUser) {
+      notice(error.message, true);
+    }
+  } finally {
+    initialCheckDone = true;
+    polling = false;
+    if (currentUser) timer = setTimeout(() => poll(false), 2000);
+  }
 }
+
 $('send-form').addEventListener('submit', async event => {
-  event.preventDefault(); const button = event.target.querySelector('button'); button.disabled = true;
-  try { const data = Object.fromEntries(new FormData(event.target)); const result = await api('send', data); addMessage({ ...data, from: currentUser, at: result.at }, false); event.target.elements.text.value = ''; notice('Message encrypted and accepted into the recipient inbox.'); await poll(); }
-  catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+  event.preventDefault();
+  const button = event.target.querySelector('button');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Encrypting & sending…';
+  try {
+    const data = Object.fromEntries(new FormData(event.target));
+    const result = await api('send', data);
+    addMessage({ ...data, from: currentUser, at: result.at }, false);
+    event.target.elements.text.value = '';
+    notice('Message encrypted and accepted into the recipient inbox.');
+    await poll();
+  } catch (error) {
+    notice(error.message, true);
+  } finally {
+    button.textContent = label;
+    button.disabled = false;
+  }
 });
-$('clear-messages').addEventListener('click', () => { $('conversation').replaceChildren(element('p', 'No messages in this browser session.', 'empty')); });
+
+$('clear-messages').addEventListener('click', () => {
+  $('conversation').replaceChildren(element('p', 'No messages in this browser session.', 'empty'));
+});
+
 $('file-input').addEventListener('change', () => {
   const file = $('file-input').files[0];
   const meta = $('file-meta');
@@ -223,9 +424,11 @@ $('file-input').addEventListener('change', () => {
     meta.textContent = `Selected: ${file.name} · ${formatBytes(file.size)}`;
   }
 });
+
 $('file-cancel').addEventListener('click', () => {
   if (activeUpload) { activeUpload.cancelled = true; $('file-cancel').disabled = true; }
 });
+
 $('file-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (activeUpload) return;
@@ -235,8 +438,13 @@ $('file-form').addEventListener('submit', async event => {
   if (!file) { notice('Choose a file to send.', true); return; }
   if (file.size > MAX_FILE_SIZE) { notice('Selected file exceeds the 10 MiB limit.', true); return; }
   const sendBtn = $('file-send'), cancelBtn = $('file-cancel'), wrap = $('file-progress-wrap'), bar = $('file-progress'), text = $('file-progress-text');
-  sendBtn.disabled = true; cancelBtn.hidden = false; cancelBtn.disabled = false; wrap.hidden = false;
-  bar.value = 0; text.textContent = 'Computing SHA-256 and initializing encrypted TCP transfer…';
+  sendBtn.disabled = true;
+  sendBtn.textContent = 'Encrypting & sending…';
+  cancelBtn.hidden = false;
+  cancelBtn.disabled = false;
+  wrap.hidden = false;
+  bar.value = 0;
+  text.textContent = 'Computing SHA-256 and initializing encrypted TCP transfer…';
   let transferId = null;
   activeUpload = { cancelled: false };
   try {
@@ -245,7 +453,8 @@ $('file-form').addEventListener('submit', async event => {
     transferId = init.id;
     const chunkSize = init.chunkSize || CHUNK_SIZE;
     if (file.size === 0) {
-      text.textContent = 'Acknowledged: 0 / 0 B (100%)'; bar.value = 100;
+      text.textContent = 'Acknowledged: 0 / 0 B (100%)';
+      bar.value = 100;
     } else {
       for (let offset = 0, index = 0; offset < file.size; offset += chunkSize, index++) {
         if (activeUpload.cancelled) {
@@ -274,9 +483,14 @@ $('file-form').addEventListener('submit', async event => {
       return;
     }
     const done = await api('file/complete', { id: transferId });
-    transfers.set(transferId, { id: transferId, direction: 'sent', from: currentUser, to, filename: file.name, size: file.size, at: done.at, status: done.status || 'SERVER_ACCEPTED', sha256 });
+    transfers.set(transferId, {
+      id: transferId, direction: 'sent', from: currentUser, to,
+      filename: file.name, size: file.size, at: done.at,
+      status: done.status || 'SERVER_ACCEPTED', sha256,
+    });
     renderTransfers();
-    $('file-input').value = ''; $('file-meta').hidden = true;
+    $('file-input').value = '';
+    $('file-meta').hidden = true;
     text.textContent = `Server accepted (${formatBytes(file.size)} · SHA-256 verified).`;
     notice('File encrypted, verified with SHA-256, and accepted into recipient inbox.');
     await poll();
@@ -285,12 +499,121 @@ $('file-form').addEventListener('submit', async event => {
     notice(error.message, true);
     text.textContent = 'Transfer failed.';
   } finally {
-    activeUpload = null; sendBtn.disabled = false; cancelBtn.hidden = true;
+    activeUpload = null;
+    sendBtn.textContent = 'Encrypt & send file';
+    sendBtn.disabled = false;
+    cancelBtn.hidden = true;
   }
 });
+
 $('lab-form').addEventListener('submit', async event => {
-  event.preventDefault(); const button = event.target.querySelector('button'); button.disabled = true;
-  try { const result = await api('lab', Object.fromEntries(new FormData(event.target))); $('lab-nonce').textContent = result.nonce; $('lab-ciphertext').textContent = result.ciphertext; $('lab-recovered').textContent = result.recovered; $('lab-tamper').textContent = result.tamperRejected ? 'PASS / modified ciphertext rejected' : 'FAIL / authentication check'; $('lab-tamper').className = 'badge connected'; if (!reduced) motion($('lab-result'), { opacity: [.4, 1] }, { duration: .35 }); }
-  catch (error) { notice(error.message, true); } finally { button.disabled = false; }
+  event.preventDefault();
+  const button = event.target.querySelector('button');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Running demonstration…';
+  try {
+    const result = await api('lab', Object.fromEntries(new FormData(event.target)));
+    $('lab-nonce').textContent = result.nonce;
+    $('lab-ciphertext').textContent = result.ciphertext;
+    $('lab-recovered').textContent = result.recovered;
+    $('lab-tamper').textContent = result.tamperRejected ? 'PASS / modified ciphertext rejected' : 'FAIL / authentication check';
+    $('lab-tamper').className = 'badge connected';
+    safeMotion($('lab-result'), { opacity: [0.55, 1] }, { duration: 0.25 });
+  } catch (error) {
+    notice(error.message, true);
+  } finally {
+    button.textContent = label;
+    button.disabled = false;
+  }
 });
+
+function initBackground() {
+  const canvas = $('bg-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let w = 0, h = 0, dpr = 1, raf = 0;
+  let targetX = 0.5, targetY = 0.3, curX = 0.5, curY = 0.3;
+  const nodes = Array.from({ length: 24 }, (_, i) => ({
+    x: ((i * 73) % 100) / 100,
+    y: ((i * 41 + 17) % 100) / 100,
+    vx: (((i % 5) - 2) * 0.00004),
+    vy: ((((i + 2) % 5) - 2) * 0.00004),
+    depth: 0.3 + (i % 4) * 0.25,
+  }));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawStaticGrid() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(37, 139, 255, 0.045)';
+    ctx.lineWidth = 1;
+    const step = 56;
+    for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  }
+
+  function frame() {
+    raf = 0;
+    if (document.hidden) return;
+    curX += (targetX - curX) * 0.07;
+    curY += (targetY - curY) * 0.07;
+    drawStaticGrid();
+
+    const sx = curX * w, sy = curY * h;
+    const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.42);
+    grad.addColorStop(0, 'rgba(37, 139, 255, 0.11)');
+    grad.addColorStop(0.55, 'rgba(18, 101, 214, 0.04)');
+    grad.addColorStop(1, 'rgba(5, 8, 13, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    const px = (curX - 0.5) * 18, py = (curY - 0.5) * 14;
+    for (const n of nodes) {
+      n.x = (n.x + n.vx + 1) % 1;
+      n.y = (n.y + n.vy + 1) % 1;
+      const nx = n.x * w + px * n.depth;
+      const ny = n.y * h + py * n.depth;
+      ctx.fillStyle = 'rgba(114, 201, 255, 0.24)';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  resize();
+  window.addEventListener('resize', () => {
+    resize();
+    if (reduced || !finePointer) drawStaticGrid();
+  });
+
+  if (reduced || !finePointer) {
+    drawStaticGrid();
+    return;
+  }
+
+  window.addEventListener('pointermove', e => {
+    targetX = e.clientX / Math.max(w, 1);
+    targetY = e.clientY / Math.max(h, 1);
+  }, { passive: true });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!document.hidden && !raf) { raf = requestAnimationFrame(frame); }
+  });
+
+  raf = requestAnimationFrame(frame);
+}
+
+initBackground();
 poll();
