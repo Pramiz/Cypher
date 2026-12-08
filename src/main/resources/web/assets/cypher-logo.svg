@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" fill="none" role="img" aria-label="CYPHER — Secure Every Connection">
-  <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#1265D6" stroke-width="2" fill="#080E17"/>
-  <path d="M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5" stroke="#258BFF" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
-  <path d="M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38" stroke="#72C9FF" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" opacity="0.85"/>
-  <circle cx="32" cy="32" r="4.2" fill="#72C9FF"/>
-  <line x1="42" y1="32" x2="54" y2="32" stroke="#258BFF" stroke-width="2.2"/>
-  <line x1="8" y1="32" x2="14" y2="32" stroke="#1265D6" stroke-width="2"/>
-  <text x="74" y="36" fill="#F2F7FF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="5">CYPHER</text>
-  <text x="75" y="51" fill="#72C9FF" font-family="Consolas, monospace" font-size="9.5" letter-spacing="2.2">SECURE EVERY CONNECTION</text>
+  <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#9E1B2B" stroke-width="2" fill="#0A0B0F"/>
+  <path d="M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5" stroke="#EF233C" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38" stroke="#FF758F" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" opacity="0.88"/>
+  <circle cx="32" cy="32" r="4.2" fill="#FF758F"/>
+  <line x1="42" y1="32" x2="54" y2="32" stroke="#EF233C" stroke-width="2.2"/>
+  <line x1="8" y1="32" x2="14" y2="32" stroke="#9E1B2B" stroke-width="2"/>
+  <text x="74" y="36" fill="#F8F9FA" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="5">CYPHER</text>
+  <text x="75" y="51" fill="#FF758F" font-family="Consolas, monospace" font-size="9.5" letter-spacing="2.2">SECURE EVERY CONNECTION</text>
 </svg>

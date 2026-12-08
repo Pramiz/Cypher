@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="CYPHER — Secure Every Connection. Java TCP communication, encrypted file transfer, and modern cryptography.">
-  <meta name="theme-color" content="#05080D">
+  <meta name="theme-color" content="#050507">
   <title>CYPHER | Secure Every Connection.</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
@@ -198,7 +198,17 @@
                 <label>Plaintext<textarea name="text" rows="6" required maxlength="4096" placeholder="Enter text to protect">Secure Every Connection.</textarea></label>
                 <button type="submit" class="primary">Run cryptographic demonstration</button>
               </form>
-              <div class="lab-steps"><span>Plaintext</span><span>AES-GCM</span><span>Ciphertext</span><span>Verified plaintext</span></div>
+              <table class="lab-table" aria-label="Encryption lifecycle stages">
+                <thead>
+                  <tr><th>Stage</th><th>Operation</th><th>Output</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="tilt-row"><td>1. Plaintext</td><td>UTF-8 input encoding</td><td>Original bytes</td></tr>
+                  <tr class="tilt-row"><td>2. AES-GCM</td><td>256-bit key + 96-bit nonce</td><td>Authenticated seal</td></tr>
+                  <tr class="tilt-row"><td>3. Ciphertext</td><td>Encrypted payload + 128-bit tag</td><td>Tamper-evident frame</td></tr>
+                  <tr class="tilt-row"><td>4. Verified</td><td>Tag check + 1-bit tamper test</td><td>Recovered plaintext</td></tr>
+                </tbody>
+              </table>
             </article>
             <article class="card" id="lab-result">
               <div class="card-kicker">AUTHENTICATED ENCRYPTION</div>
@@ -223,7 +233,6 @@
 
       <footer>
         <span>CYPHER <span class="muted">/ Secure Every Connection.</span></span>
-        <span>Computer Networks · AAT project</span>
       </footer>
     </div>
   </main>

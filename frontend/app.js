@@ -1,10 +1,10 @@
-import { animate as motion, stagger } from 'motion';
+import { animate as motion, stagger, scroll } from 'motion';
 import { animate } from 'animejs';
 
 const $ = (id) => document.getElementById(id);
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const CHUNK_SIZE = 32 * 1024;
-let register = false, currentUser = '', lastClients = '', polling = false, timer, packetAnimation;
+let register = false, currentUser = '', lastClients = '', polling = false, timer, noticeTimer, packetAnimation;
 let activeUpload = null;
 let initialCheckDone = false;
 const transfers = new Map();
@@ -25,10 +25,16 @@ function safeMotion(target, keyframes, options) {
 
 function notice(message, error = false) {
   const el = $('notice');
+  clearTimeout(noticeTimer);
   el.textContent = message;
   el.className = error ? 'error' : '';
   el.hidden = false;
-  safeMotion(el, { opacity: [0, 1], y: [-4, 0] }, { duration: 0.18 });
+  safeMotion(el, { opacity: [0, 1], y: [-14, 0], scale: [0.96, 1] }, { duration: 0.22 });
+  noticeTimer = setTimeout(async () => {
+    const out = safeMotion(el, { opacity: [1, 0], y: [0, -10], scale: [1, 0.97] }, { duration: 0.2 });
+    if (out?.finished) { try { await out.finished; } catch {} }
+    el.hidden = true;
+  }, 2000);
 }
 
 async function api(path, data = {}) {
@@ -199,15 +205,15 @@ function topology(clients) {
   shown.forEach((name, index) => {
     const angle = -Math.PI / 2 + index * 2 * Math.PI / Math.max(shown.length, 3);
     const x = 330 + Math.cos(angle) * 220, y = 150 + Math.sin(angle) * 106;
-    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#1F3A5C', 'stroke-width': 1.4 }));
-    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#72C9FF', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
-    svg.append(svgNode('rect', { x: x - 50, y: y - 19, width: 100, height: 38, rx: 5, fill: '#0D1624', stroke: '#258BFF' }));
-    svg.append(svgNode('text', { x, y: y + 5, 'text-anchor': 'middle', fill: '#F2F7FF' }, name));
+    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#4A2029', 'stroke-width': 1.4 }));
+    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#FF758F', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
+    svg.append(svgNode('rect', { x: x - 50, y: y - 19, width: 100, height: 38, rx: 5, fill: '#101116', stroke: '#D91E36' }));
+    svg.append(svgNode('text', { x, y: y + 5, 'text-anchor': 'middle', fill: '#F8F9FA' }, name));
   });
-  svg.append(svgNode('rect', { x: 270, y: 116, width: 120, height: 68, rx: 6, fill: '#122136', stroke: '#72C9FF' }));
-  svg.append(svgNode('text', { x: 330, y: 145, 'text-anchor': 'middle', fill: '#F2F7FF' }, 'CYPHER'));
-  svg.append(svgNode('text', { x: 330, y: 167, 'text-anchor': 'middle', fill: '#72C9FF', 'font-size': 10 }, 'JAVA TCP SERVER'));
-  if (clients.length > 8) svg.append(svgNode('text', { x: 20, y: 287, fill: '#A8B8CF' }, `+ ${clients.length - 8} additional clients`));
+  svg.append(svgNode('rect', { x: 270, y: 116, width: 120, height: 68, rx: 6, fill: '#171821', stroke: '#FF758F' }));
+  svg.append(svgNode('text', { x: 330, y: 145, 'text-anchor': 'middle', fill: '#F8F9FA' }, 'CYPHER'));
+  svg.append(svgNode('text', { x: 330, y: 167, 'text-anchor': 'middle', fill: '#FF758F', 'font-size': 10 }, 'JAVA TCP SERVER'));
+  if (clients.length > 8) svg.append(svgNode('text', { x: 20, y: 287, fill: '#B0B7C3' }, `+ ${clients.length - 8} additional clients`));
   if (!reduced && shown.length) {
     packetAnimation = animate(svg.querySelectorAll('.packet'), { strokeDashoffset: [102, 0], duration: 3600, loop: true, ease: 'linear' });
   }
@@ -555,7 +561,7 @@ function initBackground() {
 
   function drawStaticGrid() {
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(37, 139, 255, 0.045)';
+    ctx.strokeStyle = 'rgba(217, 30, 54, 0.05)';
     ctx.lineWidth = 1;
     const step = 56;
     for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
@@ -571,9 +577,9 @@ function initBackground() {
 
     const sx = curX * w, sy = curY * h;
     const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.42);
-    grad.addColorStop(0, 'rgba(37, 139, 255, 0.11)');
-    grad.addColorStop(0.55, 'rgba(18, 101, 214, 0.04)');
-    grad.addColorStop(1, 'rgba(5, 8, 13, 0)');
+    grad.addColorStop(0, 'rgba(239, 35, 60, 0.12)');
+    grad.addColorStop(0.55, 'rgba(158, 27, 43, 0.045)');
+    grad.addColorStop(1, 'rgba(5, 5, 7, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
@@ -583,7 +589,7 @@ function initBackground() {
       n.y = (n.y + n.vy + 1) % 1;
       const nx = n.x * w + px * n.depth;
       const ny = n.y * h + py * n.depth;
-      ctx.fillStyle = 'rgba(114, 201, 255, 0.24)';
+      ctx.fillStyle = 'rgba(255, 117, 143, 0.26)';
       ctx.beginPath();
       ctx.arc(nx, ny, 1.5, 0, Math.PI * 2);
       ctx.fill();
@@ -615,5 +621,38 @@ function initBackground() {
   raf = requestAnimationFrame(frame);
 }
 
+function initTilt() {
+  if (reduced || !finePointer) return;
+  document.querySelectorAll('.shield, .tilt-row').forEach(el => {
+    const maxDeg = el.classList.contains('shield') ? 14 : 4;
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / Math.max(r.width, 1) - 0.5) * 2;
+      const ny = ((e.clientY - r.top) / Math.max(r.height, 1) - 0.5) * 2;
+      el.style.transform = `perspective(450px) rotateX(${(-ny * maxDeg).toFixed(2)}deg) rotateY(${(nx * maxDeg).toFixed(2)}deg) translateZ(4px)`;
+    });
+    el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+  });
+}
+
+function initScrollSlide() {
+  if (reduced) return;
+  let lastY = window.scrollY;
+  let cooldown = 0;
+  try {
+    scroll(() => {
+      const y = window.scrollY;
+      const now = performance.now();
+      if (y > lastY + 12 && now - cooldown > 260) {
+        cooldown = now;
+        safeMotion('.page', { y: [-6, 0], opacity: [0.95, 1] }, { duration: 0.22 });
+      }
+      lastY = y;
+    });
+  } catch {}
+}
+
 initBackground();
+initTilt();
+initScrollSlide();
 poll();
