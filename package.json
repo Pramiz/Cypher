@@ -1,0 +1,13 @@
+{
+  "name": "cypher-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CYPHER local dashboard assets; networking and cryptography run in Java",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild frontend/app.js --bundle --minify --format=esm --outfile=src/main/resources/web/app.js",
+    "lint": "node --check frontend/app.js"
+  },
+  "dependencies": { "animejs": "4.2.2", "motion": "12.23.26" },
+  "devDependencies": { "esbuild": "0.27.1" }
+}
