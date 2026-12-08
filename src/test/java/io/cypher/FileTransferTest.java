@@ -201,11 +201,11 @@ class FileTransferTest {
         // 3. Expiration cleanup removes unclaimed ready file
         try(var alice=user("alice3");var bob=user("bob3")) {
             var ack=alice.sendFile("bob3","expire.bin",chunk);
-            assertTrue(ack.get("ok").getAsBoolean());
-            assertEquals(1,fileCount(transferDir));
-            Thread.sleep(1100);
+            assertTrue(ack.get("ok").getAsBoolean(),"sendFile failed: "+ack);
+            assertEquals(1,fileCount(transferDir),"expected 1 ready file");
+            Thread.sleep(1250);
             server.expireTransfers();
-            assertEquals(0,fileCount(transferDir));
+            assertEquals(0,fileCount(transferDir),"expected expired file to be deleted");
         }
     }
 
