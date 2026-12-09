@@ -37,13 +37,30 @@ function notice(message, error = false) {
   }, 2000);
 }
 
+function unreachableError(status) {
+  const err = new Error('CYPHER Java server is not reachable. Run the Java app locally and open http://localhost:8080.');
+  err.status = status;
+  err.unreachable = true;
+  return err;
+}
+
 async function api(path, data = {}) {
-  const response = await fetch(`/api/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json();
+  let response;
+  try {
+    response = await fetch(`/api/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  } catch {
+    throw unreachableError(0);
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw unreachableError(response.status);
+  }
   if (!response.ok || !result.ok) {
     const err = new Error(result.message || 'Request failed');
     err.status = response.status;
@@ -403,6 +420,10 @@ async function poll(justLoggedIn = false) {
     if (error.status === 401) {
       signedOut(initialCheckDone);
     } else if (currentUser) {
+      notice(error.message, true);
+    } else if (!initialCheckDone) {
+      signedOut(false);
+      $('connection').textContent = error.unreachable ? 'Server unreachable' : 'Signed out';
       notice(error.message, true);
     }
   } finally {
