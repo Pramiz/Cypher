@@ -25,6 +25,8 @@ Environment: Windows, Oracle JDK 25.0.1, Maven compiler release target 21. Exist
 
 Browser navigation inspection is distinct from the HTTP integration tests. The historical browser/device demonstrations below were recorded earlier and were not repeated as a full new visual/device matrix. No benchmark, penetration test or production audit is claimed.
 
+The first finalization Linux CI attempt exposed a test fixture issue: all file tests used a one-second ready-file lifetime, so the 10 MiB transfer could expire on a slower runner. Normal transfers now use production timeouts; only the explicit expiration test creates a separate one-second server. Production limits and expiry behaviour are unchanged.
+
 The documented `scripts/run.ps1` entry point was launched for the packaged build. The dashboard, stylesheet, JavaScript bundle, favicon and three logo assets returned HTTP 200; ports 8080 and 9090 listened on loopback. Remote CI status is verified separately in the release report.
 
 ## Historical feature and browser verification

@@ -22,13 +22,16 @@ class FileTransferTest {
     @BeforeEach void start() throws Exception {
         store=new Store(temp.resolve("xfer.db").toString());
         transferDir=temp.resolve("transfers");
-        server=new TcpServer(store,0,transferDir,1,1);
+        server=new TcpServer(store,0,transferDir);
         server.start();
     }
     @AfterEach void stop() throws Exception { server.close(); store.close(); }
 
     TcpClient user(String name) throws Exception {
-        var client=new TcpClient("localhost",server.port(),server.publicKey());
+        return user(server,name);
+    }
+    TcpClient user(TcpServer target,String name) throws Exception {
+        var client=new TcpClient("localhost",target.port(),target.publicKey());
         assertTrue(client.request(Map.of("op","REGISTER","name",name,"password","a test password 123")).get("ok").getAsBoolean());
         assertTrue(client.request(Map.of("op","LOGIN","name",name,"password","a test password 123")).get("ok").getAsBoolean());
         return client;
@@ -199,13 +202,17 @@ class FileTransferTest {
         }
 
         // 3. Expiration cleanup removes unclaimed ready file
-        try(var alice=user("alice3");var bob=user("bob3")) {
-            var ack=alice.sendFile("bob3","expire.bin",chunk);
-            assertTrue(ack.get("ok").getAsBoolean(),"sendFile failed: "+ack);
-            assertEquals(1,fileCount(transferDir),"expected 1 ready file");
-            Thread.sleep(1250);
-            server.expireTransfers();
-            assertEquals(0,fileCount(transferDir),"expected expired file to be deleted");
+        Path expiryDir=temp.resolve("expiry-transfers");
+        try(var expiring=new TcpServer(store,0,expiryDir,120,1)) {
+            expiring.start();
+            try(var alice=user(expiring,"alice3");var bob=user(expiring,"bob3")) {
+                var ack=alice.sendFile("bob3","expire.bin",chunk);
+                assertTrue(ack.get("ok").getAsBoolean(),"sendFile failed: "+ack);
+                assertEquals(1,fileCount(expiryDir),"expected 1 ready file");
+                Thread.sleep(1250);
+                expiring.expireTransfers();
+                assertEquals(0,fileCount(expiryDir),"expected expired file to be deleted");
+            }
         }
     }
 
