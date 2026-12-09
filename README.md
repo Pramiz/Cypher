@@ -18,7 +18,7 @@ TCP provides reliable ordered delivery but does not encrypt application data. CY
 - Client-to-client text messaging and **encrypted file transfer** (up to `10 MiB`, `32 KiB` AES-256-GCM chunks, SHA-256 integrity verification) through a trusted server, with encrypted acknowledgments, timestamps, cancellation, and explicit recipient-disconnection errors.
 - Live client counts, server state, message totals, transport failures, connection history and metadata-only SQLite logs. Counters start at zero on server restart; history persists.
 - Encryption laboratory showing plaintext, nonce, ciphertext, recovered plaintext and an actual modified-tag rejection.
-- Responsive charcoal/cyan dashboard; Motion transitions and Anime.js topology activity, with reduced-motion support. Topology shows actual connections; animated dashes are illustrative, not a packet capture.
+- Responsive dark-crimson dashboard, rounded panels, glass file controls and pointer-reactive background; Motion transitions and Anime.js topology activity, with reduced-motion support. Topology shows actual connections; animated dashes are illustrative, not a packet capture.
 - Independent interactive Java CLI client for socket demonstrations.
 
 ## Architecture
@@ -35,7 +35,7 @@ flowchart LR
   S --> DB[(SQLite JDBC: accounts and metadata)]
 ```
 
-The browser does not implement TCP or cryptography. Every dashboard account connects through TcpClient to TcpServer over a real socket. The HTTP bridge runs in the same Java process and pins the server public key. No frontend-only network simulation replaces Java.
+Java implements TCP transport and session encryption. The browser uses Web Crypto only for the initial SHA-256 file digest; Java independently verifies file integrity. Every dashboard account connects through TcpClient to TcpServer over a real socket. The HTTP bridge runs in the same Java process and pins the server public key.
 
 ## Secure communication workflow
 
@@ -87,18 +87,19 @@ Cypher/
 ├── src/main/resources/web/ # packaged UI, vector logo assets, and checked-in JS bundle
 ├── src/test/java/io/cypher/ # crypto, sockets and HTTP integration tests
 ├── frontend/app.js         # editable dashboard source
-├── scripts/                # Windows build/run helpers
-├── docs/                   # protocol, validation and AAT report guide
+├── scripts/                # Windows build/run entry points
+│   └── lib/Environment.ps1 # shared JDK discovery
+├── docs/                   # index, architecture, protocol, audit, validation, AAT guide
 ├── .github/workflows/ci.yml # Java 21 Windows/Linux checks
 ├── pom.xml
 └── package.json
 ```
 
-`data/`, `.tools/`, `target/`, `.env` and private-key files are ignored. No default accounts or production credentials are supplied.
+`data/`, `.tools/`, `target/`, `tmp/`, `output/`, `.env` and private-key files are ignored. No default accounts or production credentials are supplied. Generated academic reports and local runtime data are preserved outside public Git history. See the [complete updated directory tree](docs/PROJECT-STRUCTURE.md).
 
 ## Install and run on Windows
 
-Install **JDK 21 or later**. Set JAVA_HOME to its actual directory if auto-detection cannot find it. The helper downloads Maven 3.9.9 from Maven Central on first use and checks its published SHA-512 checksum. Internet access is required for initial dependencies.
+Install **JDK 21 or later**. Set JAVA_HOME to its actual directory if auto-detection cannot find it. Build/run helpers share JDK detection through `scripts/lib/Environment.ps1`. The build helper downloads Maven 3.9.9 from Maven Central on first use and checks its published SHA-512 checksum. Internet access is required for initial dependencies.
 
 ```powershell
 git clone https://github.com/Pramiz/Cypher.git
@@ -117,6 +118,10 @@ java --enable-native-access=ALL-UNNAMED -jar target/cypher-1.0.0.jar
 Open **http://localhost:8080**. Create an account (username: 3-24 letters, numbers, underscores; password: 12-128 characters), then sign in. Open a private/incognito window or another browser profile, create a second account, and sign in there. Ordinary tabs share one session cookie, so use separate browser profiles for separate dashboard clients. Choose the other client in **Secure messaging** to send text messages or **Send a file over TCP** (up to 10 MiB): select a recipient and file, watch real-time progress based on TCP-acknowledged bytes, and click **Download** in the recipient's **Sent & received files** queue once the file arrives. Self-send is available for a one-client smoke test. Sign out before closing the browser to release the connection immediately.
 
 Stop the server with Ctrl+C. The shutdown hook closes sockets, HTTP workers and JDBC storage.
+
+### Run from VS Code
+
+Use **File > Open Folder** to open the `Cypher` checkout, then **Terminal > New Terminal** with PowerShell. Run `./scripts/build.ps1` followed by `./scripts/run.ps1` in that terminal. Keep it open while using the dashboard; Ctrl+C stops your instance. An already-running background instance must be stopped before starting another on the same ports. Java extensions are optional for editing/debugging; no VS Code-specific build configuration is required.
 
 ### Run independent Java clients
 
@@ -146,7 +151,7 @@ $env:CYPHER_DB='data/demo.db'
 .\scripts\run.ps1
 ```
 
-Both listeners bind loopback only. `.env.example` documents variables; Java reads process environment variables and does not load `.env` files. If a port is busy, stop the owning application or choose another port.
+Both listeners bind loopback only. `.env.example` documents placeholders, not runnable values; the concrete defaults are TCP 9090, HTTP 8080 and `data/cypher.db`. Java reads process environment variables and does not load `.env` files. If a port is busy, stop the owning application or choose another port.
 
 ### Edit/build the frontend
 
@@ -171,7 +176,7 @@ npm run lint
 npm run build
 ```
 
-The initial local validation passed **11 JUnit tests**, frontend syntax checking and asset bundling on Windows with JDK 25 (Java release target 21). Tests cover Unicode roundtrips, fresh nonces, tampered tags/nonces, wrong keys, RSA wrapping, salted hashes, six concurrent TCP clients, delivery acknowledgment correlation, reconnects, authentication failures, duplicate login, unavailable recipients, malformed frames/JSON, replay rejection, server-key pinning, and HTTP authentication/origin controls. Test reports are generated in `target/surefire-reports/`. No throughput or latency benchmark is claimed. See [validation record](docs/VALIDATION.md).
+The finalization suite contains **27 JUnit tests** for cryptography, TCP routing, six concurrent clients, reconnects, malformed/replayed frames, authentication/origin controls, chunked binary transfer and authorization. Additional regressions cover transfer quota admission, exact integer validation, safe staging cleanup, premature acknowledgments and failed-startup resource cleanup. Test reports are generated in `target/surefire-reports/`. Frontend checks cover JavaScript syntax and esbuild bundling. See the [dated execution record](docs/VALIDATION.md) for results actually obtained; no throughput benchmark or production security certification is claimed.
 
 CI is configured for Java 21 on Windows and Linux; its remote outcome must be checked separately from the local results.
 
@@ -190,6 +195,8 @@ Screenshot placeholders (replace with genuine captures; no fabricated images are
 
 Read [SECURITY.md](SECURITY.md) before use. This is a trusted-server, local HTTP demonstration, without forward secrecy, remote certificate identity, durable messages or audited production hardening. Database metadata is visible to authenticated local users. Queued messages are lost on disconnect/restart; a poll drains the inbox. An acknowledgment means server inbox acceptance, not a read receipt. Do not send real sensitive information in the demo.
 
+The file `DOWNLOADED` acknowledgment records verified retrieval by the Java client before the HTTP bridge can prove a browser disk save. Temporary payloads are server-readable until cleanup. See [architecture and route contracts](docs/ARCHITECTURE.md) for detailed boundaries and limits.
+
 ## Future enhancements
 
 - TLS and authenticated persistent server identity for remote deployment.
@@ -200,6 +207,6 @@ Read [SECURITY.md](SECURITY.md) before use. This is a trusted-server, local HTTP
 
 ## Academic documentation and contributors
 
-The [AAT report guide](docs/AAT-REPORT-GUIDE.md) follows the supplied report headings and maps implementation evidence to the evaluation areas. Student names, USNs, team allocation, actual project dates and presentation evidence must be completed by the team; none are invented.
+The [AAT report guide](docs/AAT-REPORT-GUIDE.md) follows the supplied report headings and maps implementation evidence to the evaluation areas. Generated student reports remain local under ignored `output/`; personal academic identifiers are not duplicated into the public source release. Verify proposed task allocations and dates before submission. The [documentation index](docs/README.md) links the architecture, protocol, audit and validation records.
 
 Repository owner: [Pramiz](https://github.com/Pramiz), verified through the connected GitHub account. No additional contributors are claimed. No license has been selected; no license grant is implied by public repository visibility.

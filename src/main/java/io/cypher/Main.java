@@ -7,7 +7,14 @@ public final class Main {
         int tcp=Integer.parseInt(System.getenv().getOrDefault("CYPHER_TCP_PORT","9090"));
         int http=Integer.parseInt(System.getenv().getOrDefault("CYPHER_HTTP_PORT","8080"));
         Store store=new Store(System.getenv().getOrDefault("CYPHER_DB","data/cypher.db"));
-        TcpServer server=new TcpServer(store,tcp); server.start(); Dashboard dashboard=new Dashboard(server,store,http); dashboard.start();
+        TcpServer server;
+        try { server=new TcpServer(store,tcp); }
+        catch(Exception e) { store.close(); throw e; }
+        Dashboard dashboard;
+        try { dashboard=new Dashboard(server,store,http); }
+        catch(Exception e) { server.close(); store.close(); throw e; }
+        try { server.start(); dashboard.start(); }
+        catch(Exception e) { dashboard.close(); server.close(); store.close(); throw e; }
         Runtime.getRuntime().addShutdownHook(new Thread(()->{ try { dashboard.close(); server.close(); store.close(); } catch(Exception ignored) {} }));
         System.out.println("CYPHER | Secure Every Connection.");
         System.out.println("Dashboard: http://localhost:"+http+" | TCP: localhost:"+server.port());

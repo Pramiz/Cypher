@@ -2,13 +2,8 @@ param([Parameter(ValueFromRemainingArguments=$true)][string[]]$MavenArgs)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $projectRoot
-if (-not $env:JAVA_HOME) {
-    $jdk = Get-ChildItem -Path 'C:\Program Files\Java\jdk-*','C:\Program Files\Eclipse Adoptium\jdk-*' -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
-    if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
-}
-if (-not $env:JAVA_HOME -or -not (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\javac.exe'))) {
-    throw 'Install JDK 21 or newer and set JAVA_HOME to its installation folder.'
-}
+. (Join-Path $PSScriptRoot 'lib\Environment.ps1')
+Initialize-CypherEnvironment
 $mavenVersion = '3.9.9'
 $maven = Join-Path $projectRoot ".tools\apache-maven-$mavenVersion\bin\mvn.cmd"
 if (-not (Test-Path -LiteralPath $maven)) {

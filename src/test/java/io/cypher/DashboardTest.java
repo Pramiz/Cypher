@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DashboardTest {
     @TempDir Path temp;
     @Test void browserApiEnforcesAuthOriginAndRunsRealTcpAndLab() throws Exception {
-        try(var store=new Store(temp.resolve("web.db").toString());var tcp=new TcpServer(store,0)) {
+        try(var store=new Store(temp.resolve("web.db").toString());var tcp=new TcpServer(store,0,temp.resolve("transfers"))) {
             tcp.start(); try(var web=new Dashboard(tcp,store,0)) {
                 web.start(); String base="http://localhost:"+web.port(); var cookie=new CookieManager(); cookie.setCookiePolicy(CookiePolicy.ACCEPT_ALL);
                 try(var client=HttpClient.newBuilder().cookieHandler(cookie).build()) {

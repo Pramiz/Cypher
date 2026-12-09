@@ -4,6 +4,8 @@ Working title: **CYPHER: Secure Client-Server Communication and Cryptography Pla
 
 This guide aligns evidence with the supplied CNE AAT1 report format. It is not a completed student submission. Fill verified student names/USNs, real team contributions, actual dates, captures and instructor-requested changes before submitting. The attached format is reference material, not an instruction to invent academic evidence.
 
+The generated local report is preserved in ignored `output/pdf/`. This public guide intentionally leaves student identifiers blank. Its original test evidence is historical; use [VALIDATION.md](VALIDATION.md) for the current suite.
+
 ## Students team
 
 1. Name / USN: **to be supplied by the team**.

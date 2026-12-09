@@ -52,10 +52,13 @@ public final class TcpServer implements AutoCloseable {
     TcpServer(Store store,int port,Path transferDir,long uploadTimeoutSeconds,long readyTtlSeconds) throws Exception {
         this.store=store; this.transferDir=transferDir.toAbsolutePath().normalize();
         this.uploadTimeoutSeconds=uploadTimeoutSeconds; this.readyTtlSeconds=readyTtlSeconds;
-        Files.createDirectories(this.transferDir);
-        purgeTransferDirectory();
-        keys=Crypto.rsa(); listener=new ServerSocket();
-        listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(),port));
+        listener=new ServerSocket();
+        try {
+            listener.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(),port));
+            Files.createDirectories(this.transferDir);
+            keys=Crypto.rsa();
+            purgeTransferDirectory();
+        } catch(Exception e) { listener.close(); throw e; }
     }
     public int port() { return listener.getLocalPort(); }
     public byte[] publicKey() { return keys.getPublic().getEncoded(); }
@@ -88,7 +91,7 @@ public final class TcpServer implements AutoCloseable {
         final MessageDigest digest;
         long receivedBytes=0;
         int nextChunkIndex=0;
-        TransferState state=TransferState.UPLOADING;
+        volatile TransferState state=TransferState.UPLOADING;
         Instant lastActivity=Instant.now();
         Instant completedAt, expiresAt;
         Transfer(String id,String sender,String recipient,String filename,long size,String expectedSha256) throws Exception {
@@ -105,7 +108,9 @@ public final class TcpServer implements AutoCloseable {
     }
     private void purgeTransferDirectory() {
         try(var stream=Files.list(transferDir)) {
-            stream.filter(Files::isRegularFile).forEach(p->{ try { Files.deleteIfExists(p); } catch(IOException ignored) {} });
+            stream.filter(p->Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS))
+                .filter(p->p.getFileName().toString().matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(part|bin)"))
+                .forEach(p->{ try { Files.deleteIfExists(p); } catch(IOException ignored) {} });
         } catch(IOException ignored) {}
     }
     void expireTransfers() {
@@ -227,7 +232,7 @@ public final class TcpServer implements AutoCloseable {
             default -> error("Unknown operation");
         };
     }
-    private Map<String,Object> handleFileInit(Peer peer,JsonObject request) {
+    private synchronized Map<String,Object> handleFileInit(Peer peer,JsonObject request) {
         String to=str(request,"to"), filename=str(request,"filename"), sha256=str(request,"sha256").toLowerCase(Locale.ROOT);
         long size=num(request,"size");
         if(!to.matches("[A-Za-z0-9_]{3,24}")) return error("Invalid recipient");
@@ -389,6 +394,10 @@ public final class TcpServer implements AutoCloseable {
             failures.incrementAndGet(); store.event("SECURITY",peer.name,"Unauthorized FILE_ACK for "+id);
             return error("Unauthorized transfer access");
         }
+        synchronized(t) {
+            if(t.state!=TransferState.READY&&t.state!=TransferState.DELIVERED)
+                return error("Transfer is not available for acknowledgment");
+        }
         if(status.equals("RECEIVED")) {
             boolean notify=false;
             synchronized(t) { if(t.state==TransferState.READY) { t.state=TransferState.DELIVERED; notify=true; } }
@@ -419,7 +428,12 @@ public final class TcpServer implements AutoCloseable {
         return cleaned.isBlank()?"download.bin":cleaned;
     }
     static String str(JsonObject obj,String key) { var e=obj.get(key); if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isString()) throw new IllegalArgumentException("Missing field"); return e.getAsString(); }
-    static long num(JsonObject obj,String key) { var e=obj.get(key); if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("Missing numeric field"); return e.getAsLong(); }
+    static long num(JsonObject obj,String key) {
+        var e=obj.get(key);
+        if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("Missing numeric field");
+        try { return e.getAsBigDecimal().longValueExact(); }
+        catch(ArithmeticException|NumberFormatException ex) { throw new IllegalArgumentException("Numeric field must be an exact 64-bit integer"); }
+    }
     static Map<String,Object> ok(String msg) { return Map.of("ok",true,"message",msg); }
     static Map<String,Object> error(String msg) { return Map.of("ok",false,"message",msg); }
     @Override public void close() throws IOException {

@@ -217,19 +217,19 @@ function topology(clients) {
     const angle = -Math.PI / 2 + index * 2 * Math.PI / Math.max(shown.length, 3);
     const x = 330 + Math.cos(angle) * 220, y = 150 + Math.sin(angle) * 106;
     svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#3A3A3A', 'stroke-width': 1.4 }));
-    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#FFFFFF', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
-    svg.append(svgNode('rect', { x: x - 50, y: y - 19, width: 100, height: 38, rx: 5, fill: '#000000', stroke: '#FFFFFF' }));
+    svg.append(svgNode('line', { x1: 330, y1: 150, x2: x, y2: y, stroke: '#F43F5E', 'stroke-width': 2, 'stroke-dasharray': '6 45', class: 'packet' }));
+    svg.append(svgNode('rect', { x: x - 50, y: y - 19, width: 100, height: 38, rx: 5, fill: '#000000', stroke: '#F43F5E' }));
     svg.append(svgNode('text', { x, y: y + 5, 'text-anchor': 'middle', fill: '#FFFFFF' }, name));
   });
-  svg.append(svgNode('rect', { x: 254, y: 108, width: 152, height: 84, rx: 7, fill: '#000000', stroke: '#FFFFFF', 'stroke-width': 1.4 }));
+  svg.append(svgNode('rect', { x: 254, y: 108, width: 152, height: 84, rx: 7, fill: '#000000', stroke: '#F43F5E', 'stroke-width': 1.4 }));
   const logoGroup = svgNode('g', { transform: 'translate(310, 114) scale(0.625)' });
   logoGroup.append(
-    svgNode('polygon', { points: '32,4 56,18 56,46 32,60 8,46 8,18', stroke: '#FFFFFF', 'stroke-opacity': '0.35', 'stroke-width': '2', fill: '#000000' }),
-    svgNode('path', { d: 'M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5', stroke: '#FFFFFF', 'stroke-width': '3.2', 'stroke-linecap': 'square' }),
-    svgNode('path', { d: 'M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38', stroke: '#FFFFFF', 'stroke-width': '1.75', 'stroke-linecap': 'square', opacity: '0.88' }),
+    svgNode('polygon', { points: '32,4 56,18 56,46 32,60 8,46 8,18', stroke: '#F43F5E', 'stroke-opacity': '0.35', 'stroke-width': '2', fill: '#000000' }),
+    svgNode('path', { d: 'M45 21.5L32 14L17 22.5V41.5L32 50L45 42.5', stroke: '#F43F5E', 'stroke-width': '3.2', 'stroke-linecap': 'square' }),
+    svgNode('path', { d: 'M40 26L32 21.5L23 26.8V37.2L32 42.5L40 38', stroke: '#F43F5E', 'stroke-width': '1.75', 'stroke-linecap': 'square', opacity: '0.88' }),
     svgNode('circle', { cx: '32', cy: '32', r: '4.2', fill: '#FFFFFF' }),
-    svgNode('line', { x1: '42', y1: '32', x2: '54', y2: '32', stroke: '#FFFFFF', 'stroke-width': '2.2' }),
-    svgNode('line', { x1: '8', y1: '32', x2: '14', y2: '32', stroke: '#FFFFFF', 'stroke-opacity': '0.45', 'stroke-width': '2' })
+    svgNode('line', { x1: '42', y1: '32', x2: '54', y2: '32', stroke: '#F43F5E', 'stroke-width': '2.2' }),
+    svgNode('line', { x1: '8', y1: '32', x2: '14', y2: '32', stroke: '#F43F5E', 'stroke-opacity': '0.45', 'stroke-width': '2' })
   );
   svg.append(logoGroup);
   svg.append(svgNode('text', { x: 330, y: 176, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.8' }, 'CYPHER TCP SERVER'));
@@ -581,7 +581,7 @@ function initBackground() {
 
   function drawStaticGrid() {
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.055)';
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.045)';
     ctx.lineWidth = 1;
     const step = 56;
     for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
@@ -597,8 +597,9 @@ function initBackground() {
 
     const sx = curX * w, sy = curY * h;
     const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.42);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.08)');
-    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.03)');
+    grad.addColorStop(0, 'rgba(244, 63, 94, 0.28)');
+    grad.addColorStop(0.25, 'rgba(244, 63, 94, 0.16)');
+    grad.addColorStop(0.55, 'rgba(244, 63, 94, 0.065)');
     grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
@@ -609,7 +610,7 @@ function initBackground() {
       n.y = (n.y + n.vy + 1) % 1;
       const nx = n.x * w + px * n.depth;
       const ny = n.y * h + py * n.depth;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.28)';
       ctx.beginPath();
       ctx.arc(nx, ny, 1.5, 0, Math.PI * 2);
       ctx.fill();

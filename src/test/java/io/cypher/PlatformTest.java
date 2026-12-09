@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlatformTest {
     @TempDir Path temp;
     Store store; TcpServer server;
-    @BeforeEach void start() throws Exception { store=new Store(temp.resolve("test.db").toString()); server=new TcpServer(store,0); server.start(); }
+    @BeforeEach void start() throws Exception { store=new Store(temp.resolve("test.db").toString()); server=new TcpServer(store,0,temp.resolve("transfers")); server.start(); }
     @AfterEach void stop() throws Exception { server.close(); store.close(); }
     TcpClient user(String name) throws Exception {
         var client=new TcpClient("localhost",server.port(),server.publicKey());

@@ -17,4 +17,11 @@ data/
 .vscode/
 node_modules/
 dist/
+output/
+# Local academic deliverables may contain student identifiers.
+/*.pdf
+/*.docx
+/CYPHER_Report_Review_Notes.md
+coverage/
+.DS_Store
 Thumbs.db

@@ -1,5 +1,34 @@
 # CYPHER validation record
 
+## Finalization verification - 9 December 2026
+
+Environment: Windows, Oracle JDK 25.0.1, Maven compiler release target 21. Existing UI, API paths, default ports, database schema and console commands are retained.
+
+| Executed check | Result |
+| --- | --- |
+| `scripts/build.ps1 test` after safety and startup fixes | 27 tests passed; 0 failures, 0 errors, 0 skipped |
+| `scripts/build.ps1 clean verify` | Clean rebuild, all 27 tests and executable JAR packaging passed |
+| `CryptoTest` | 4 passed |
+| `DashboardTest` | 2 passed: authenticated HTTP workflows, origin restrictions, assets and chunked TCP file bridge |
+| `FileTransferTest` | 9 passed: binary/empty/size-boundary transfer, integrity, authorization and cleanup |
+| `PlatformTest` | 6 passed: multi-client messaging, reconnect, framing, replay and identity validation |
+| `TransferSafetyTest` | 5 passed: owned-artifact cleanup, failed bind safety, exact integers, premature acknowledgment and concurrent quota |
+| `StartupTest` | 1 passed: occupied HTTP port exits without leaving TCP workers running |
+| `npm run lint` | JavaScript syntax check passed |
+| `npm run build` | esbuild dashboard bundling passed |
+| `npm ci --no-audit --no-fund` | Clean dependency install passed |
+| `npm audit --audit-level=high` | Reported 0 known vulnerabilities at execution time |
+| Frontend reference inspection | No missing literal UI IDs; all SVG assets parsed |
+| Existing browser navigation | Authenticated Overview, Messaging/file controls and Encryption laboratory navigation inspected in the live page; no user messages/files sent during this check |
+| Credential-pattern review | No high-confidence token/private-key patterns detected in tracked content or Git patch history; test fixture passwords are synthetic |
+| Publication exclusions | Runtime data, environment files, private keys, tool installations, generated reports and root academic deliverables remain ignored |
+
+Browser navigation inspection is distinct from the HTTP integration tests. The historical browser/device demonstrations below were recorded earlier and were not repeated as a full new visual/device matrix. No benchmark, penetration test or production audit is claimed.
+
+The documented `scripts/run.ps1` entry point was launched for the packaged build. The dashboard, stylesheet, JavaScript bundle, favicon and three logo assets returned HTTP 200; ports 8080 and 9090 listened on loopback. Remote CI status is verified separately in the release report.
+
+## Historical feature and browser verification
+
 Local validation: 9 December 2026, Windows, Java 21+ (Maven Java release target 21). The results below reflect executed checks, not performance or security certification.
 
 | Check | Result |
